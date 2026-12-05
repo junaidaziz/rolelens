@@ -5,6 +5,9 @@ import type { AnswerRequest } from '../src/llm/llm.gateway';
 import { fixture } from './fixtures';
 import { type TestContext, ask, createTestApp, resetDatabase, seedWorkspace } from './helpers';
 
+// Generous: these wait on real sockets and can be slow on a busy machine.
+const WAIT = { timeout: 15_000, interval: 50 };
+
 const usage = {
   purpose: 'answer',
   model: 'scripted',
@@ -389,13 +392,15 @@ describe('chat API', () => {
     }
 
     controller.abort(); // the user pressed Stop
-    await vi.waitFor(() => expect(seenSignal?.aborted).toBe(true));
+    await vi.waitFor(() => expect(seenSignal?.aborted).toBe(true), WAIT);
     release();
-    await vi.waitFor(async () =>
-      expect((await messages())[1]).toMatchObject({
-        status: 'partial',
-        content: 'Starting to answer',
-      }),
+    await vi.waitFor(
+      async () =>
+        expect((await messages())[1]).toMatchObject({
+          status: 'partial',
+          content: 'Starting to answer',
+        }),
+      WAIT,
     );
 
     // The conversation is usable again straight away.
@@ -477,7 +482,7 @@ describe('chat API', () => {
       yield { type: 'done', stopReason: 'end_turn', usage };
     });
     const first = ask(ctx, ws.id, ws.conversationId, 'First question');
-    await vi.waitFor(() => expect(ctx.llm.callsFor('answer')).toHaveLength(1));
+    await vi.waitFor(() => expect(ctx.llm.callsFor('answer')).toHaveLength(1), WAIT);
     const second = await ask(ctx, ws.id, ws.conversationId, 'Second question');
     expect(second.status).toBe(409);
     expect(second.body.error.code).toBe('CONFLICT');

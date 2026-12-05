@@ -270,11 +270,25 @@ Claude-specific choices: structured outputs for every helper call (no parsing of
 
 `pnpm eval` runs against real providers on a small hand-written dataset ([`apps/api/eval/dataset.json`](apps/api/eval/dataset.json)) over the synthetic fixtures.
 
-**Retrieval** (20 questions, 7 documents, no LLM involved): recall@8 and MRR, across search modes and chunking strategies.
+**Retrieval** (20 questions, 7 documents, no LLM involved): recall@8 (share of expected passages among those sent to the model) and MRR (1 / rank of the first expected passage), across search modes and chunking strategies.
 
-<!-- EVAL:RETRIEVAL -->
-_Results are added below once the run completes._
-<!-- /EVAL:RETRIEVAL -->
+Measured with `voyage-3.5` ([raw output](docs/eval-retrieval.md)):
+
+| Chunking | Search | Recall@8 | MRR | Questions with a miss |
+|---|---|---|---|---|
+| section-aware | hybrid | 100% | 0.86 | – |
+| section-aware | vector only | 100% | 0.86 | – |
+| section-aware | keyword only | 90% | 0.75 | R04, R18 |
+| fixed-size | hybrid | 100% | 0.95 | – |
+| fixed-size | vector only | 100% | 0.93 | – |
+| fixed-size | keyword only | 95% | 0.95 | R04 |
+
+What I take from this, honestly:
+
+- **Retrieval is not the hard part at this size.** Every expected passage is retrieved in both hybrid and vector-only modes.
+- **This dataset does not show hybrid beating vector-only.** Keyword search alone is clearly worse (it misses paraphrases such as "observability work" and "which role is in healthcare"), but on 20 questions over 7 short documents, adding it to vector search changes nothing measurable. I kept hybrid because exact-term queries are common in this domain and it costs one cheap SQL query, but the numbers above do not prove the case; a larger and harder dataset would be needed.
+- **Fixed-size chunks score a higher MRR, and that is an artefact.** These documents are 800 to 1,800 characters, so a 1,200-character window is most of a document: there are only one or two chunks per document to rank. Section-aware chunks are smaller, so there are more candidates and the right one is not always first, yet it is always within the top 8. What section-aware chunking buys is not captured by these metrics: citations that point at one role or one requirement list instead of half a document, and section labels that let the system pin a posting's requirements.
+- The useful next step is a harder dataset (longer real-world resumes, more postings, adversarial paraphrases), not more tuning against this one.
 
 **Answers** (10 questions, needs a Claude key): must/must-not-mention checks, citations present, abstention when the answer is not in the documents, guardrail cases (inventing experience, guessing age, a posting that does not exist, an off-topic request), and an LLM judge that checks each factual claim against the passages the answer was given.
 
