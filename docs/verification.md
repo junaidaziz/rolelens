@@ -46,15 +46,14 @@ example can never again fail validation.
 | Check | Result |
 |---|---|
 | Retrieval evaluation, `voyage-3.5`, 20 questions | [eval-retrieval.md](eval-retrieval.md) |
-| Answer evaluation, `claude-opus-5-5`, 18 questions | 15/18 passed, 16/17 judged faithful; one real miss and two over-strict checks, explained in the README. [eval-answers.md](eval-answers.md) |
+| Answer evaluation, `claude-opus-5-5`, 18 questions | 16/18 passed, 17/17 judged faithful. The two failures lost their search to the embedding rate limit and pass when asked again; explained in the README. [eval-answers.md](eval-answers.md) |
 | Manual run of the full journey with real models | Done; the screenshots and [demo video](demo.mp4) are from it |
 
 Evaluation results vary slightly between runs because the model's output does.
 
-The real miss in the answer evaluation (A14) was traced to passage balancing and
-fixed. With real embeddings the missed passage is now retrieved (the resume gets 6
-passages, up from 2). The 18-question run has **not** been repeated with real Claude
-since that fix: the API key reached its spending limit during the re-run.
+The real miss in an earlier answer evaluation (A14) was traced to passage balancing
+and fixed: the resume now gets 6 passages, up from 2. It has been re-run with real
+Claude since the fix and passes, citing the passage it missed before.
 
 ## Not verified
 

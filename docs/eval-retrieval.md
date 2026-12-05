@@ -1,6 +1,6 @@
 # Retrieval evaluation
 
-Embedding model: `voyage-3.5` · 20 questions · 7 documents · k = 8
+Embedding model: `voyage-3.5` · 20 questions · 8 documents · k = 8
 
 | Chunking | Search | Recall@8 | MRR | Questions with a miss |
 |---|---|---|---|---|

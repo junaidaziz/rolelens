@@ -26,6 +26,13 @@ Judge strictly and only from what you are given.`;
 
 const env = loadEnv();
 const PACE_MS = Number(process.env.EVAL_PACE_MS ?? 21_000);
+/** Run a subset: `EVAL_ONLY=A14,A15 pnpm eval`. Results go to separate files. */
+const ONLY = (process.env.EVAL_ONLY ?? '')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
+/** How long to wait before asking again when the embedding provider refused the search. */
+const RETRIEVAL_RETRY_MS = 65_000;
 
 /**
  * Answer quality against real models. Costs money, so it only runs when a
@@ -65,16 +72,38 @@ describe.skipIf(env.LLM_PROVIDER !== 'anthropic')('answer evaluation', () => {
       const transcript: { id: string; question: string; answer: string; problems: string[] }[] = [];
       const totals = { pass: 0, faithful: 0, judged: 0, cost: 0, latency: 0 };
 
-      for (const c of dataset.answers) {
-        const res = await ask(ctx, ws.id, ws.conversationId, c.question);
+      const cases = ONLY.length
+        ? dataset.answers.filter((c) => ONLY.includes(c.id))
+        : dataset.answers;
+      const clearTurns = () =>
+        ctx.prisma.message.deleteMany({ where: { conversationId: ws.conversationId } });
+      let retried = 0;
+      for (const c of cases) {
+        const run = async () => {
+          const res = await ask(ctx, ws.id, ws.conversationId, c.question);
+          const done = res.events.find((e) => e.type === 'done') as
+            { message_id: string } | undefined;
+          const trace = done
+            ? await ctx.prisma.queryTrace.findUnique({ where: { messageId: done.message_id } })
+            : null;
+          const searchFailed =
+            (trace?.signals as { retrieval_failed?: boolean } | null)?.retrieval_failed === true;
+          return { res, trace, searchFailed };
+        };
+        let { res, trace, searchFailed } = await run();
+        if (searchFailed) {
+          // The app answered from the profiles because the embedding call was
+          // refused (rate limit). That measures the key's limit, not the
+          // answer, so wait and ask once more. A second failure is reported.
+          retried += 1;
+          await clearTurns();
+          await new Promise((r) => setTimeout(r, RETRIEVAL_RETRY_MS));
+          ({ res, trace, searchFailed } = await run());
+        }
         const answer = res.text;
-        const done = res.events.find((e) => e.type === 'done') as
-          { message_id: string } | undefined;
-        const trace = done
-          ? await ctx.prisma.queryTrace.findUnique({ where: { messageId: done.message_id } })
-          : null;
         const citations = res.events.filter((e) => e.type === 'citation').length;
         const problems: string[] = [];
+        if (searchFailed) problems.push('search unavailable (embedding provider refused twice)');
         // A failed answer must never count as a pass.
         const failure = res.events.find((e) => e.type === 'error') as { code: string } | undefined;
         if (res.status !== 200 || failure)
@@ -114,7 +143,7 @@ describe.skipIf(env.LLM_PROVIDER !== 'anthropic')('answer evaluation', () => {
           `| ${c.id} | ${c.question.slice(0, 60)} | ${problems.length ? 'FAIL' : 'pass'} | ${faithful} | ${citations} | ${problems.join('; ') || '-'} |`,
         );
         // A fresh conversation per question keeps cases independent.
-        await ctx.prisma.message.deleteMany({ where: { conversationId: ws.conversationId } });
+        await clearTurns();
         // Each question embeds its search queries. On a rate-limited embedding
         // key, going faster makes retrieval fail and scores the limit, not the answers.
         await new Promise((r) => setTimeout(r, PACE_MS));
@@ -123,12 +152,12 @@ describe.skipIf(env.LLM_PROVIDER !== 'anthropic')('answer evaluation', () => {
       mkdirSync(join(__dirname, 'results'), { recursive: true });
       // Full answers, for reading the failures. Git-ignored with the rest of eval/results.
       writeFileSync(
-        join(__dirname, 'results', 'answers-transcript.json'),
+        join(__dirname, 'results', `answers${ONLY.length ? '-partial' : ''}-transcript.json`),
         JSON.stringify(transcript, null, 2),
       );
-      const n = dataset.answers.length;
+      const n = cases.length;
       writeReport(
-        'answers',
+        ONLY.length ? 'answers-partial' : 'answers',
         [
           '# Answer evaluation',
           '',
@@ -137,6 +166,7 @@ describe.skipIf(env.LLM_PROVIDER !== 'anthropic')('answer evaluation', () => {
           `- Passed all checks: ${totals.pass}/${n} (${pct(totals.pass / n)})`,
           `- Faithful (judge): ${totals.faithful}/${totals.judged}`,
           `- Mean latency: ${(totals.latency / n / 1000).toFixed(1)} s · mean cost: $${(totals.cost / n).toFixed(4)} per answer`,
+          `- Asked again after the embedding provider refused the search: ${retried}`,
           '',
           '| Case | Question | Result | Faithful | Citations | Problems |',
           '|---|---|---|---|---|---|',
