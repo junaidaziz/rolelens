@@ -22,7 +22,7 @@ LLM_PROVIDER=fake EMBEDDING_PROVIDER=fake pnpm verify
 | API unit and integration tests (real Postgres with pgvector) | 209 passed |
 | Web component tests | 32 passed |
 | `pnpm build` (shared, API, Next.js production build) | pass |
-| Browser tests (Playwright, whole stack in demo mode) | 5 passed |
+| Browser tests (Playwright, whole stack in demo mode), including an axe accessibility scan | 6 passed |
 | `docker compose up --build -d --wait` | all three containers healthy; API readiness and web respond 200 |
 | `pnpm audit` | no known vulnerabilities |
 | Load test, demo mode (`apps/api/scripts/load-test.mjs 50 5`) | 250 answers, 0 errors |

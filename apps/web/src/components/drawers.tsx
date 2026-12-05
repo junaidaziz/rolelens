@@ -54,7 +54,15 @@ function Drawer({
             <X aria-hidden className="h-4 w-4" />
           </Button>
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        {/* Focusable so the content can be scrolled with the keyboard. */}
+        <div
+          tabIndex={0}
+          role="region"
+          aria-labelledby={titleId}
+          className="min-h-0 flex-1 overflow-y-auto px-5 py-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+        >
+          {children}
+        </div>
       </div>
     </div>
   );
@@ -268,7 +276,8 @@ function RetrievedRow({ row: r }: { row: RetrievedChunkTrace }) {
     <li
       className={cx(
         'rounded-lg border p-2',
-        r.used ? 'border-accent bg-accent-soft' : 'border-line opacity-70',
+        // Unused passages are told apart by border and label, not by fading the text.
+        r.used ? 'border-accent bg-accent-soft' : 'border-dashed border-line',
       )}
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">

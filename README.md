@@ -66,7 +66,7 @@ pnpm dev              # api on :4000, web on :3100
 
 ```bash
 pnpm test             # 241 unit and integration tests, no API keys needed (uses the Docker Postgres)
-pnpm e2e              # 5 browser tests in demo mode (first time: pnpm --filter @rolelens/web exec playwright install chromium)
+pnpm e2e              # 6 browser tests in demo mode (first time: pnpm --filter @rolelens/web exec playwright install chromium)
 pnpm verify           # everything CI runs: format, lint, typecheck, tests, build, browser tests
 pnpm lint && pnpm typecheck
 pnpm eval             # evaluation against real providers (costs money)
@@ -263,14 +263,14 @@ Claude-specific choices: structured outputs for every helper call (no parsing of
 
 ### Tests
 
-`pnpm test` runs **241 tests** (209 API, 32 web) with no API keys, and `pnpm e2e` runs **5 browser tests** against the whole stack in demo mode. Integration tests use a real Postgres with pgvector, because vector and full-text SQL cannot be mocked meaningfully; model and embedding calls go through the fakes, which can also be told to fail.
+`pnpm test` runs **241 tests** (209 API, 32 web) with no API keys, and `pnpm e2e` runs **6 browser tests** against the whole stack in demo mode. Integration tests use a real Postgres with pgvector, because vector and full-text SQL cannot be mocked meaningfully; model and embedding calls go through the fakes, which can also be told to fail.
 
 | Layer | What it covers |
 |---|---|
 | Unit (API) | Normalisation, section detection, chunking and offsets, injection scan, file-type detection, parsing, RRF, selection and balancing, scoring, verdict validation, context budget, prompt building (snapshot), citation mapping, cost, error mapping, the Voyage adapter's retry policy |
 | Integration (API + Postgres) | The full ingestion pipeline and its failure modes, duplicates, retries, the job queue (concurrent claims, crash recovery), vector/keyword/hybrid search, workspace isolation, fit reports, the embedding cache |
 | HTTP | Validation and the error envelope, upload limits, streamed chat (event order, persistence, citations that match the source text), failure before and during a stream, client disconnect, refusals, scope guard, rate limiting, token budget, cross-workspace access |
-| Browser (Playwright) | The sample-data journey end to end (fit overview, evidence, a cited answer, the source highlight, the trace, reload), adding a posting by paste, a disguised file being refused, an unknown workspace link, and the phone layout |
+| Browser (Playwright) | The sample-data journey end to end (fit overview, evidence, a cited answer, the source highlight, the trace, reload), adding a posting by paste, a disguised file being refused, an unknown workspace link, the phone layout, and an axe scan of every main screen for WCAG 2.1 A/AA violations (it found two when first run: a scrollable drawer that could not be reached by keyboard, and faded low-contrast text; both fixed) |
 | Web | Upload validation, document states, fit matrix, streamed rendering, citation click-through, XSS payloads in answers, keyboard behaviour, empty and error states |
 
 What was run, on which versions, and what is not verified is recorded in [`docs/verification.md`](docs/verification.md).
@@ -506,7 +506,6 @@ I used Claude Code as the main implementation tool, working from a written plan.
 - **A vision fallback for hard PDFs**, since layout is the biggest quality risk on real resumes.
 - **A side-by-side comparison view** across postings, and an interview-prep mode with practice questions and feedback.
 - **Resume suggestions per posting**: honest rewording of existing experience against a specific role.
-- **An automated accessibility scan** in the browser tests.
 - **OpenTelemetry tracing** once the worker is a separate service.
 - **Authentication and a retention policy**, the two things I would not ship to real users without.
 - **Import a posting from a URL**, with care around scraping terms.
