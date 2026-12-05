@@ -50,11 +50,11 @@ enum JobStatus {
 
 /// The tenancy boundary. Every query is scoped by workspace id.
 model Workspace {
-  id           String   @id @default(uuid()) @db.Uuid
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
-  lastActiveAt DateTime @default(now()) @map("last_active_at") @db.Timestamptz
+  id             String   @id @default(uuid()) @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+  lastActiveAt   DateTime @default(now()) @map("last_active_at") @db.Timestamptz
   /// Monotonic counter so "Job #2" is never reused after a delete.
-  nextJobOrdinal Int    @default(1) @map("next_job_ordinal")
+  nextJobOrdinal Int      @default(1) @map("next_job_ordinal")
 
   documents     Document[]
   conversations Conversation[]
@@ -99,21 +99,21 @@ model Document {
 }
 
 model Chunk {
-  id                 String                 @id @default(uuid()) @db.Uuid
-  documentId         String                 @map("document_id") @db.Uuid
+  id                 String                       @id @default(uuid()) @db.Uuid
+  documentId         String                       @map("document_id") @db.Uuid
   /// Denormalised so retrieval filters without a join
-  workspaceId        String                 @map("workspace_id") @db.Uuid
+  workspaceId        String                       @map("workspace_id") @db.Uuid
   ordinal            Int
   section            String
   heading            String?
   /// Clean text shown to users and cited
   content            String
   /// Text that was embedded: label + title + section prefix, then content
-  contentWithContext String                 @map("content_with_context")
+  contentWithContext String                       @map("content_with_context")
   /// Offsets into documents.raw_text, for click-to-highlight
-  charStart          Int                    @map("char_start")
-  charEnd            Int                    @map("char_end")
-  tokenCount         Int                    @map("token_count")
+  charStart          Int                          @map("char_start")
+  charEnd            Int                          @map("char_end")
+  tokenCount         Int                          @map("token_count")
   /// Written with raw SQL; dimension must match EMBEDDING_DIM
   embedding          Unsupported("vector(1024)")?
   /// Written with raw SQL: to_tsvector('english', content)
@@ -150,12 +150,14 @@ model FitReport {
 }
 
 model Conversation {
-  id          String   @id @default(uuid()) @db.Uuid
-  workspaceId String   @map("workspace_id") @db.Uuid
-  title       String?
+  id                String   @id @default(uuid()) @db.Uuid
+  workspaceId       String   @map("workspace_id") @db.Uuid
+  title             String?
   /// Rolling summary of turns that no longer fit in the prompt
-  summary     String?
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  summary           String?
+  /// Number of messages the summary already covers
+  summarizedThrough Int      @default(0) @map("summarized_through")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz
 
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   messages  Message[]

@@ -1,0 +1,26 @@
+Daniel Okafor
+Data Analyst
+Manchester, UK | daniel.okafor@example.com
+
+PROFILE
+Data analyst with 4 years of experience in retail and subscription businesses. Comfortable owning a question from messy data to a decision.
+
+WORK EXPERIENCE
+
+Data Analyst, Brightcart
+Jan 2022 - Present
+- Built the weekly trading dashboard in Looker used by 60 store managers.
+- Wrote SQL models in dbt on BigQuery covering orders, returns and stock.
+- Ran A/B tests on checkout changes and presented results to the product team.
+- Reduced reporting time from two days to two hours by automating extracts in Python.
+
+Junior Analyst, Tempo Fitness
+Sep 2020 - Dec 2021
+- Analysed member churn with cohort analysis in Excel and SQL.
+- Produced monthly board reports in Tableau.
+
+SKILLS
+SQL, Python (pandas), dbt, BigQuery, Looker, Tableau, Excel, A/B testing, statistics
+
+EDUCATION
+BA Economics, University of Leeds, 2017 - 2020

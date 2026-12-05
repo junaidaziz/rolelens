@@ -1,0 +1,31 @@
+Elena Marsh
+Career changer: teacher to software developer
+Bristol, UK | elena.marsh@example.com
+
+About me
+Former secondary school maths teacher retraining as a web developer. I finished a full-time bootcamp in 2026 and have shipped two small projects.
+
+Experience
+
+Mathematics Teacher, Redland High School
+Sep 2018 - Jul 2025
+- Taught maths to classes of 30 students aged 11 to 18.
+- Led the department's move to online homework and trained 12 colleagues.
+- Built spreadsheets to track student progress across 400 pupils.
+
+Projects
+
+Homework Tracker
+- A React and Node.js app for setting and marking homework, with a PostgreSQL database.
+- Deployed on Render with GitHub Actions for tests.
+
+Seating Planner
+- A small Python tool that generates classroom seating plans from constraints.
+
+Skills
+JavaScript, React, Node.js, HTML, CSS, Python, SQL, Git
+
+Education
+Full Stack Web Development Bootcamp, CodeWest, 2025 - 2026
+PGCE Secondary Mathematics, University of Bristol, 2017 - 2018
+BSc Mathematics, University of Exeter, 2014 - 2017

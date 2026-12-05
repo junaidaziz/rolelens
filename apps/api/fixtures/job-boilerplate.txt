@@ -1,0 +1,30 @@
+Full Stack Engineer
+Orbit Health
+London
+
+About us
+Orbit Health builds scheduling software for clinics. We are a Series B company backed by leading investors and we have been named a best place to work three years running.
+
+What you will do
+- Build features across our React front end and Node.js API.
+- Work with designers and clinicians to shape the product.
+- Write tests and take part in code review.
+
+Requirements
+- 3+ years of professional experience with React.
+- Experience with Node.js and TypeScript.
+- Experience with a relational database such as PostgreSQL.
+- Experience writing automated tests.
+
+Nice to have
+- Experience in healthcare or another regulated industry.
+- Experience with GraphQL.
+
+Benefits
+- Private medical insurance, cycle to work scheme, learning budget.
+
+Equal opportunity
+Orbit Health is an equal opportunity employer. We celebrate diversity and are committed to creating an inclusive environment for all employees. All qualified applicants will receive consideration for employment without regard to race, colour, religion, gender, gender identity or expression, sexual orientation, national origin, disability, or age.
+
+How to apply
+Click apply and upload your CV. We use cookies to improve your experience. By continuing you agree to our privacy policy.

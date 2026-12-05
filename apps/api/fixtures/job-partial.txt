@@ -1,0 +1,25 @@
+Site Reliability Engineer
+Cloudreach Logistics
+Amsterdam (hybrid)
+
+The role
+You will keep our shipping platform fast and available, working across 60 microservices on Kubernetes.
+
+Responsibilities
+- Run and improve our Kubernetes clusters on Google Cloud.
+- Build deployment pipelines and progressive delivery with Argo CD.
+- Lead incident response and write postmortems.
+- Define SLOs with product teams.
+
+Qualifications
+- 5+ years in SRE, DevOps or platform engineering.
+- Production Kubernetes experience, including operators and Helm.
+- Google Cloud Platform experience.
+- Strong programming in Go or Python.
+- Experience with Terraform.
+- Experience with Prometheus and Grafana.
+- Experience leading incident response.
+
+Preferred
+- Experience with service meshes such as Istio.
+- Background in logistics or supply chain software.

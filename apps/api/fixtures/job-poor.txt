@@ -1,0 +1,22 @@
+Machine Learning Research Scientist
+Aster Labs
+Zurich
+
+About the role
+Join our research group working on speech models.
+
+Responsibilities
+- Design and run experiments on large speech recognition models.
+- Publish at leading conferences.
+- Collaborate with engineers to move research into products.
+
+Requirements
+- PhD in machine learning, speech processing or a related field.
+- Publications at venues such as NeurIPS, ICML or Interspeech.
+- Strong PyTorch experience and experience training models on GPU clusters.
+- Solid background in probability and linear algebra.
+- 3+ years of research experience after the PhD.
+
+Nice to have
+- Experience with C++.
+- Fluency in German.

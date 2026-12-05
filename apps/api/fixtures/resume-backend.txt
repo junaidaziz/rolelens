@@ -1,0 +1,41 @@
+Priya Raman
+Senior Backend Engineer
+Lisbon, Portugal | priya.raman@example.com | github.com/example-priya
+
+SUMMARY
+Backend engineer with 8 years of experience building payment and logistics platforms. Strongest in TypeScript and Node.js services on AWS, PostgreSQL data modelling, and making on-call quieter.
+
+EXPERIENCE
+
+Senior Backend Engineer, Northwind Pay
+Mar 2021 - Present
+- Lead engineer for the ledger service, a NestJS and PostgreSQL system processing 4 million transactions per day.
+- Cut p95 API latency from 480 ms to 140 ms by redesigning indexes and adding Redis caching.
+- Introduced OpenTelemetry tracing and SLO dashboards in Grafana, which reduced mean time to recovery by 35%.
+- Mentored four engineers and ran the backend hiring loop.
+- Migrated 14 services from EC2 to ECS Fargate using Terraform modules.
+
+Backend Engineer, Harbor Freight Systems
+Jun 2017 - Feb 2021
+- Built shipment tracking APIs in Node.js and Express used by 300 carrier integrations.
+- Designed an event pipeline on Kafka that replaced nightly batch jobs.
+- Wrote the integration test harness with Jest and Docker Compose, raising coverage from 40% to 82%.
+- Owned the PostgreSQL upgrade from version 9.6 to 13 with zero downtime.
+
+Junior Developer, Quill Software
+Jul 2016 - May 2017
+- Maintained a Ruby on Rails customer portal and fixed production bugs.
+- Automated weekly reporting with Python scripts.
+
+SKILLS
+Languages: TypeScript, JavaScript, Python, SQL, some Go
+Frameworks: NestJS, Express, Jest
+Data: PostgreSQL, Redis, Kafka
+Cloud: AWS (ECS, RDS, SQS, Lambda), Terraform, Docker, GitHub Actions
+Practices: observability, incident response, code review, mentoring
+
+EDUCATION
+BSc Computer Science, University of Porto, 2012 - 2016
+
+CERTIFICATIONS
+AWS Certified Solutions Architect - Associate (2022)

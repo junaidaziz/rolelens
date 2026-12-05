@@ -1,0 +1,28 @@
+Senior Backend Engineer - Payments Platform
+Meridian Bank Technology
+Remote (EU)
+
+About us
+Meridian builds the payment rails behind 200 European merchants. Our platform team is 25 engineers.
+
+What you'll do
+- Design and run TypeScript services that move money safely.
+- Own PostgreSQL schemas and query performance for high-volume ledgers.
+- Improve observability and reliability, and take part in the on-call rota.
+- Mentor engineers and review designs.
+
+Requirements
+- 6+ years of backend engineering experience.
+- Strong TypeScript and Node.js, ideally with NestJS.
+- Deep PostgreSQL experience, including indexing and query tuning.
+- Experience running services on AWS with infrastructure as code (Terraform).
+- Experience with observability tooling such as OpenTelemetry or Grafana.
+- Experience in payments or another regulated financial domain.
+
+Nice to have
+- Kafka or another event streaming platform.
+- Experience with PCI DSS compliance.
+- Go programming experience.
+
+Benefits
+- 30 days holiday, pension, home office budget.

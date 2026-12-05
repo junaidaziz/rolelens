@@ -43,6 +43,9 @@ const schema = z
     MAX_UPLOAD_MB: int(5),
     MAX_JOBS_PER_WORKSPACE: int(10),
     DAILY_TOKEN_BUDGET: int(2_000_000),
+    RATE_LIMIT_PER_MIN: int(240),
+    RATE_LIMIT_CHAT_PER_MIN: int(20),
+    RATE_LIMIT_UPLOAD_PER_MIN: int(30),
   })
   .superRefine((env, ctx) => {
     if (env.LLM_PROVIDER === 'anthropic' && !env.ANTHROPIC_API_KEY) {
