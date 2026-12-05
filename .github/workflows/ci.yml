@@ -43,6 +43,15 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - name: Browser end-to-end tests (demo mode, no API keys)
+        run: |
+          pnpm --filter @rolelens/web exec playwright install --with-deps chromium
+          pnpm --filter @rolelens/web e2e
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: apps/web/playwright-report
 
   docker:
     runs-on: ubuntu-latest
