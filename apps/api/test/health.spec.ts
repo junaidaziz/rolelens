@@ -37,6 +37,30 @@ describe('health and error envelope', () => {
     expect(JSON.stringify(res.body)).not.toMatch(/at .*\.ts/);
   });
 
+  it('A-24 exposes Prometheus metrics with counts and timings, never content', async () => {
+    const res = await request(ctx.http).get('/api/v1/metrics').expect(200);
+    expect(res.headers['content-type']).toContain('text/plain');
+    expect(res.text).toContain('# TYPE rolelens_answers_total counter');
+    expect(res.text).toContain('rolelens_oldest_queued_job_seconds ');
+  });
+
+  it('A-24 hides metrics behind a bearer token when one is configured', async () => {
+    const locked = await createTestApp({ METRICS_TOKEN: 'a-long-metrics-token' });
+    try {
+      await request(locked.http).get('/api/v1/metrics').expect(404);
+      await request(locked.http)
+        .get('/api/v1/metrics')
+        .set('authorization', 'Bearer wrong-token-of-same-len')
+        .expect(404);
+      await request(locked.http)
+        .get('/api/v1/metrics')
+        .set('authorization', 'Bearer a-long-metrics-token')
+        .expect(200);
+    } finally {
+      await locked.close();
+    }
+  });
+
   it('the pgvector extension and vector index exist after migrations', async () => {
     const rows = await ctx.prisma.$queryRaw<{ indexname: string }[]>`
       SELECT indexname FROM pg_indexes WHERE tablename = 'chunks'`;
