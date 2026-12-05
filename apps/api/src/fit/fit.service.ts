@@ -11,6 +11,7 @@ import {
 import { AppError } from '../common/app-error';
 import { assertUuid } from '../common/validation';
 import { ENV, type Env } from '../config/config.module';
+import { EMBEDDING_GATEWAY, type EmbeddingGateway } from '../embeddings/embedding.gateway';
 import { type JobContext, JobQueueService } from '../jobs/job-queue.service';
 import { LLM_GATEWAY, type LlmGateway } from '../llm/llm.gateway';
 import { PrismaService } from '../prisma/prisma.service';
@@ -40,6 +41,7 @@ export class FitService implements OnModuleInit {
     private readonly retrieval: RetrievalService,
     private readonly jobs: JobQueueService,
     @Inject(LLM_GATEWAY) private readonly llm: LlmGateway,
+    @Inject(EMBEDDING_GATEWAY) private readonly embeddings: EmbeddingGateway,
     @Inject(ENV) private readonly env: Env,
   ) {}
 
@@ -81,11 +83,17 @@ export class FitService implements OnModuleInit {
     }
 
     try {
+      // One embedding request for all requirements, not one per requirement.
+      const vectors = await this.embeddings.embed(
+        requirements.map((r) => r.text),
+        'query',
+      );
       const withEvidence = [];
-      for (const requirement of requirements) {
+      for (const [i, requirement] of requirements.entries()) {
         const { chunks } = await this.retrieval.retrieve({
           workspaceId: job.workspaceId,
           queries: [requirement.text],
+          queryVectors: [vectors[i] as number[]],
           documents: [{ id: resume.id, label: 'Resume', order: 0 }],
           balance: false,
           finalTopK: EVIDENCE_PER_REQUIREMENT,

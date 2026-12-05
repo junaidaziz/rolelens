@@ -11,6 +11,7 @@ import { DocumentsModule } from './documents/documents.module';
 import { EmbeddingsModule } from './embeddings/embeddings.module';
 import { FitModule } from './fit/fit.module';
 import { HealthController } from './health/health.controller';
+import { MetaController } from './health/meta.controller';
 import { JobsModule } from './jobs/jobs.module';
 import { LlmModule } from './llm/llm.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -39,7 +40,7 @@ import { StorageModule } from './storage/storage.module';
     FitModule,
     ChatModule,
   ],
-  controllers: [HealthController],
+  controllers: [HealthController, MetaController],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
     { provide: APP_GUARD, useClass: ThrottlerGuard },

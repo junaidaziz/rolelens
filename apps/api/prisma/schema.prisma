@@ -221,3 +221,13 @@ model Job {
   @@index([status, runAfter])
   @@map("jobs")
 }
+
+/// Embeddings by hash of (model, kind, text). Holds no document text.
+model EmbeddingCache {
+  key       String                      @id
+  model     String
+  embedding Unsupported("vector(1024)")
+  createdAt DateTime                    @default(now()) @map("created_at") @db.Timestamptz
+
+  @@map("embedding_cache")
+}

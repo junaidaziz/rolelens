@@ -1,26 +1,155 @@
 @import 'tailwindcss';
 
+/*
+ * Design tokens. The palette is warm paper and ink with one accent, so the
+ * only saturated colour on screen carries meaning (verdicts and scores).
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --paper: #f6f4ee;
+  --surface: #ffffff;
+  --sunken: #efece4;
+  --ink: #1d1c19;
+  --muted: #68655d;
+  --line: #e2ded3;
+  --accent: #1f5c4d;
+  --accent-ink: #ffffff;
+  --accent-soft: #e2efe9;
+  --met: #1c7046;
+  --met-soft: #e1f1e7;
+  --partial: #8f5d00;
+  --partial-soft: #f8ecd2;
+  --missing: #a83228;
+  --missing-soft: #f9e3e0;
+  --highlight: #ffe9a8;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --paper: #121311;
+    --surface: #1b1d1a;
+    --sunken: #161815;
+    --ink: #eceae4;
+    --muted: #a09d94;
+    --line: #2e312c;
+    --accent: #74c7aa;
+    --accent-ink: #0d1f19;
+    --accent-soft: #1d3029;
+    --met: #6fcf97;
+    --met-soft: #17301f;
+    --partial: #e5b454;
+    --partial-soft: #33290f;
+    --missing: #f08a7e;
+    --missing-soft: #3a1b18;
+    --highlight: #5c4a10;
   }
 }
 
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-met: var(--met);
+  --color-met-soft: var(--met-soft);
+  --color-partial: var(--partial);
+  --color-partial-soft: var(--partial-soft);
+  --color-missing: var(--missing);
+  --color-missing-soft: var(--missing-soft);
+  --color-highlight: var(--highlight);
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-display: var(--font-display), Georgia, serif;
+}
+
+html,
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
+  height: 100%;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+
+/*
+ * One visible, consistent focus style for keyboard users. It lives in the
+ * base layer so a component can opt out with a utility class when its
+ * container already shows focus (the chat composer does).
+ */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+mark {
+  background: var(--highlight);
+  color: inherit;
+  border-radius: 2px;
+  padding: 1px 0;
+}
+
+/* Answer text rendered from Markdown. */
+.prose-answer {
+  line-height: 1.6;
+}
+.prose-answer > * + * {
+  margin-top: 0.7em;
+}
+.prose-answer ul,
+.prose-answer ol {
+  padding-left: 1.25em;
+}
+.prose-answer ul {
+  list-style: disc;
+}
+.prose-answer ol {
+  list-style: decimal;
+}
+.prose-answer li + li {
+  margin-top: 0.3em;
+}
+.prose-answer strong {
+  font-weight: 600;
+}
+.prose-answer h1,
+.prose-answer h2,
+.prose-answer h3 {
+  font-weight: 600;
+  margin-top: 1em;
+}
+.prose-answer code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  background: var(--sunken);
+  padding: 0.1em 0.3em;
+  border-radius: 4px;
+}
+
+@keyframes caret {
+  50% {
+    opacity: 0;
+  }
+}
+.streaming-caret::after {
+  content: '▍';
+  margin-left: 2px;
+  color: var(--accent);
+  animation: caret 1s steps(1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

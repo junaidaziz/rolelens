@@ -40,6 +40,8 @@ export interface RetrievalRequest {
   /** `vector` and `keyword` exist so the eval can measure what hybrid adds. */
   mode?: 'hybrid' | 'vector' | 'keyword';
   finalTopK?: number;
+  /** Embeddings for `queries`, when the caller has already computed them in a batch. */
+  queryVectors?: number[][];
   /**
    * Always include these sections of these documents. A question like
    * "what am I missing for Job #2?" needs that job's requirements whether or
@@ -80,7 +82,7 @@ export class RetrievalService {
 
     let t = Date.now();
     if (mode !== 'keyword') {
-      const vectors = await this.embeddings.embed(queries, 'query');
+      const vectors = request.queryVectors ?? (await this.embeddings.embed(queries, 'query'));
       timings.embed_query = Date.now() - t;
       t = Date.now();
       for (const vector of vectors) {

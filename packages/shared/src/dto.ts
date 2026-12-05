@@ -144,3 +144,13 @@ export interface WorkspaceDto {
   documents: DocumentDto[];
   conversation_id: string;
 }
+
+export interface MetaDto {
+  demo_mode: boolean;
+  llm_provider: string;
+  embedding_provider: string;
+  answer_model: string;
+  max_upload_mb: number;
+  max_jobs: number;
+  max_question_chars: number;
+}

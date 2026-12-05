@@ -13,6 +13,12 @@ const BASE_URL = 'https://api.voyageai.com/v1';
 const BATCH_SIZE = 96;
 const RETRYABLE = new Set([408, 429, 500, 502, 503, 504]);
 
+class RateLimited extends Error {
+  constructor() {
+    super('Voyage rate limit reached (429)');
+  }
+}
+
 export class VoyageEmbeddingGateway implements EmbeddingGateway {
   constructor(
     private readonly apiKey: string,
@@ -21,17 +27,19 @@ export class VoyageEmbeddingGateway implements EmbeddingGateway {
     private readonly rerankModel: string,
     private readonly fetchImpl: typeof fetch = fetch,
     private readonly backoffMs = 500,
+    /** Long enough for a per-minute limit to free up a slot. */
+    private readonly rateLimitWaitMs = 21_000,
   ) {}
 
   async embed(texts: string[], kind: 'document' | 'query'): Promise<number[][]> {
     const out: number[][] = [];
     for (let i = 0; i < texts.length; i += BATCH_SIZE) {
       const batch = texts.slice(i, i + BATCH_SIZE);
-      const json = await this.post('/embeddings', {
-        input: batch,
-        model: this.model,
-        input_type: kind,
-      });
+      const json = await this.post(
+        '/embeddings',
+        { input: batch, model: this.model, input_type: kind },
+        kind === 'document', // indexing can wait; a search cannot
+      );
       const parsed = EmbedResponse.safeParse(json);
       if (!parsed.success || parsed.data.data.length !== batch.length) {
         throw new AppError(
@@ -68,11 +76,24 @@ export class VoyageEmbeddingGateway implements EmbeddingGateway {
     return parsed.data.data.map((d) => ({ index: d.index, score: d.relevance_score }));
   }
 
-  /** POST with a small retry loop for transient failures. */
-  private async post(path: string, body: unknown): Promise<unknown> {
+  /**
+   * POST with retries for transient failures.
+   *
+   * Rate limits (429) are handled by who is waiting. Indexing a document is
+   * background work, so it waits out the provider's per-minute window. A
+   * search query has a person waiting, so it retries once quickly and then
+   * fails, and the chat degrades to answering without retrieved passages.
+   */
+  private async post(path: string, body: unknown, patient = false): Promise<unknown> {
     let lastError: unknown;
-    for (let attempt = 0; attempt < 3; attempt++) {
-      if (attempt > 0) await new Promise((r) => setTimeout(r, this.backoffMs * 2 ** (attempt - 1)));
+    const attempts = patient ? 4 : 2;
+    for (let attempt = 0; attempt < attempts; attempt++) {
+      if (attempt > 0) {
+        const rateLimited = lastError instanceof RateLimited;
+        const wait =
+          rateLimited && patient ? this.rateLimitWaitMs : this.backoffMs * 2 ** (attempt - 1);
+        await new Promise((r) => setTimeout(r, wait));
+      }
       try {
         const res = await this.fetchImpl(`${BASE_URL}${path}`, {
           method: 'POST',
@@ -81,7 +102,10 @@ export class VoyageEmbeddingGateway implements EmbeddingGateway {
           signal: AbortSignal.timeout(30_000),
         });
         if (res.ok) return await res.json();
-        lastError = new Error(`Voyage ${path} responded ${res.status}`);
+        lastError =
+          res.status === 429
+            ? new RateLimited()
+            : new Error(`Voyage ${path} responded ${res.status}`);
         if (!RETRYABLE.has(res.status)) break;
       } catch (err) {
         lastError = err;
