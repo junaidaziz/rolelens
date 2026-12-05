@@ -11,7 +11,8 @@ coverage/
 !.env.example
 
 # local data
-storage/
+/storage/
+apps/api/storage/
 *.log
 .DS_Store
 
