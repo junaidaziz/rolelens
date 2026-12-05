@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: rolelens
+          POSTGRES_PASSWORD: rolelens
+          POSTGRES_DB: rolelens
+        ports:
+          - 54329:5432
+        options: >-
+          --health-cmd "pg_isready -U rolelens"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+    env:
+      # Tests never call paid providers; no secrets are needed in CI.
+      LLM_PROVIDER: fake
+      EMBEDDING_PROVIDER: fake
+      DATABASE_URL: postgresql://rolelens:rolelens@localhost:54329/rolelens
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @rolelens/shared build
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Boot the stack with fake providers and wait for health
+        run: |
+          cp .env.example .env
+          sed -i 's/^LLM_PROVIDER=.*/LLM_PROVIDER=fake/; s/^EMBEDDING_PROVIDER=.*/EMBEDDING_PROVIDER=fake/' .env
+          docker compose up --build -d --wait
+          curl -fsS http://localhost:4000/api/v1/health/ready
+          curl -fsS -o /dev/null http://localhost:3100
+      - if: failure()
+        run: docker compose logs --no-color

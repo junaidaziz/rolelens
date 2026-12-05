@@ -1,0 +1,28 @@
+{
+  "name": "rolelens",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Career Intelligence Assistant: resume vs. job postings, with cited answers",
+  "packageManager": "pnpm@11.17.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @rolelens/shared build && pnpm -r --parallel dev",
+    "build": "pnpm -r build",
+    "lint": "eslint . && pnpm --filter @rolelens/web lint",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:up": "docker compose up -d db",
+    "db:migrate": "pnpm --filter @rolelens/api exec prisma migrate deploy"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.2",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.74.0"
+  }
+}

@@ -1,0 +1,221 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum DocumentKind {
+  resume
+  job
+}
+
+enum DocumentStatus {
+  queued
+  parsing
+  structuring
+  chunking
+  embedding
+  ready
+  failed
+}
+
+enum FitReportStatus {
+  pending
+  ready
+  failed
+  stale
+}
+
+enum MessageRole {
+  user
+  assistant
+}
+
+enum MessageStatus {
+  complete
+  partial
+  error
+  refused
+}
+
+enum JobStatus {
+  queued
+  running
+  done
+  failed
+}
+
+/// The tenancy boundary. Every query is scoped by workspace id.
+model Workspace {
+  id           String   @id @default(uuid()) @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  lastActiveAt DateTime @default(now()) @map("last_active_at") @db.Timestamptz
+  /// Monotonic counter so "Job #2" is never reused after a delete.
+  nextJobOrdinal Int    @default(1) @map("next_job_ordinal")
+
+  documents     Document[]
+  conversations Conversation[]
+  fitReports    FitReport[]
+
+  @@map("workspaces")
+}
+
+model Document {
+  id               String         @id @default(uuid()) @db.Uuid
+  workspaceId      String         @map("workspace_id") @db.Uuid
+  kind             DocumentKind
+  /// "Resume" or "Job #2"
+  label            String
+  ordinal          Int?
+  title            String
+  originalFilename String?        @map("original_filename")
+  mimeType         String?        @map("mime_type")
+  sizeBytes        Int?           @map("size_bytes")
+  storageKey       String?        @map("storage_key")
+  /// sha256 of the normalised text (or of the raw upload until parsed)
+  contentHash      String         @map("content_hash")
+  rawText          String?        @map("raw_text")
+  status           DocumentStatus @default(queued)
+  errorCode        String?        @map("error_code")
+  errorMessage     String?        @map("error_message")
+  /// ResumeProfile | JobProfile, validated by Zod before it is written
+  structured       Json?
+  /// Non-blocking notices, e.g. possible prompt injection, kind mismatch
+  warnings         Json           @default("[]")
+  embeddingModel   String?        @map("embedding_model")
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime       @updatedAt @map("updated_at") @db.Timestamptz
+
+  workspace  Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  chunks     Chunk[]
+  jobReports FitReport[] @relation("JobReports")
+
+  @@unique([workspaceId, contentHash])
+  @@index([workspaceId, kind])
+  @@map("documents")
+}
+
+model Chunk {
+  id                 String                 @id @default(uuid()) @db.Uuid
+  documentId         String                 @map("document_id") @db.Uuid
+  /// Denormalised so retrieval filters without a join
+  workspaceId        String                 @map("workspace_id") @db.Uuid
+  ordinal            Int
+  section            String
+  heading            String?
+  /// Clean text shown to users and cited
+  content            String
+  /// Text that was embedded: label + title + section prefix, then content
+  contentWithContext String                 @map("content_with_context")
+  /// Offsets into documents.raw_text, for click-to-highlight
+  charStart          Int                    @map("char_start")
+  charEnd            Int                    @map("char_end")
+  tokenCount         Int                    @map("token_count")
+  /// Written with raw SQL; dimension must match EMBEDDING_DIM
+  embedding          Unsupported("vector(1024)")?
+  /// Written with raw SQL: to_tsvector('english', content)
+  tsv                Unsupported("tsvector")?
+
+  document Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, ordinal])
+  @@index([workspaceId, documentId])
+  @@map("chunks")
+}
+
+model FitReport {
+  id               String          @id @default(uuid()) @db.Uuid
+  workspaceId      String          @map("workspace_id") @db.Uuid
+  jobDocumentId    String          @unique @map("job_document_id") @db.Uuid
+  resumeDocumentId String          @map("resume_document_id") @db.Uuid
+  status           FitReportStatus @default(pending)
+  /// [{id, text, importance, category, verdict, evidence_chunk_ids, rationale}]
+  requirements     Json            @default("[]")
+  score            Float?
+  mustHaveCoverage Float?          @map("must_have_coverage")
+  promptVersion    String?         @map("prompt_version")
+  model            String?
+  errorCode        String?         @map("error_code")
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime        @updatedAt @map("updated_at") @db.Timestamptz
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  job       Document  @relation("JobReports", fields: [jobDocumentId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+  @@map("fit_reports")
+}
+
+model Conversation {
+  id          String   @id @default(uuid()) @db.Uuid
+  workspaceId String   @map("workspace_id") @db.Uuid
+  title       String?
+  /// Rolling summary of turns that no longer fit in the prompt
+  summary     String?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  messages  Message[]
+
+  @@index([workspaceId])
+  @@map("conversations")
+}
+
+model Message {
+  id             String        @id @default(uuid()) @db.Uuid
+  conversationId String        @map("conversation_id") @db.Uuid
+  role           MessageRole
+  content        String
+  /// [{index, chunk_id, document_id, label, quote}]
+  citations      Json          @default("[]")
+  status         MessageStatus @default(complete)
+  feedback       String?
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  trace        QueryTrace?
+
+  @@index([conversationId, createdAt])
+  @@map("messages")
+}
+
+/// One row per answered question: what was retrieved, how long each stage
+/// took, what it cost. Powers the in-app trace drawer.
+model QueryTrace {
+  id             String   @id @default(uuid()) @db.Uuid
+  messageId      String   @unique @map("message_id") @db.Uuid
+  requestId      String   @map("request_id")
+  queryAnalysis  Json?    @map("query_analysis")
+  retrieved      Json     @default("[]")
+  timingsMs      Json     @default("{}") @map("timings_ms")
+  usage          Json     @default("[]")
+  costUsd        Float    @default(0) @map("cost_usd")
+  models         Json     @default("{}")
+  promptVersions Json     @default("{}") @map("prompt_versions")
+  signals        Json     @default("{}")
+  error          Json?
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  message Message @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@map("query_traces")
+}
+
+/// Background work queue, claimed with FOR UPDATE SKIP LOCKED.
+model Job {
+  id        String    @id @default(uuid()) @db.Uuid
+  type      String
+  payload   Json
+  status    JobStatus @default(queued)
+  attempts  Int       @default(0)
+  runAfter  DateTime  @default(now()) @map("run_after") @db.Timestamptz
+  lockedAt  DateTime? @map("locked_at") @db.Timestamptz
+  lastError String?   @map("last_error")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  @@index([status, runAfter])
+  @@map("jobs")
+}
