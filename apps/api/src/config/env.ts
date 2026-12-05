@@ -35,6 +35,8 @@ const schema = z
     RERANK_ENABLED: bool,
     RERANK_MODEL: z.string().default('rerank-2.5'),
 
+    /** `fixed` exists only so the eval can compare against naive chunking. */
+    CHUNK_STRATEGY: z.enum(['section', 'fixed']).default('section'),
     VECTOR_TOP_K: int(20),
     KEYWORD_TOP_K: int(20),
     FINAL_TOP_K: int(8),

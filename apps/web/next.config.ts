@@ -6,6 +6,7 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   outputFileTracingRoot: path.join(__dirname, '../..'),
   transpilePackages: ['@rolelens/shared'],
+  devIndicators: false,
   turbopack: {
     root: path.join(__dirname, '../..'),
     rules: {

@@ -5,3 +5,7 @@ coverage
 pnpm-lock.yaml
 apps/api/prisma/migrations
 *.md
+next-env.d.ts
+.playwright-mcp
+apps/api/eval/results
+apps/api/fixtures

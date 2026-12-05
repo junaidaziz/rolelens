@@ -4,6 +4,20 @@
 > Stack: Next.js + NestJS (TypeScript), Postgres + pgvector, Claude, Docker Compose
 > Plan date: 2026-12-05
 
+> **Status after the build.** This plan was written before any code. The implementation follows it, with these deviations:
+>
+> | Planned | What happened |
+> |---|---|
+> | OpenTelemetry spans | Not built. Stage timings, usage and cost are recorded per answer in `query_traces` and shown in the trace drawer. |
+> | Testcontainers for Postgres | Tests use the Postgres from `docker compose` (a separate `_test` database); CI uses a service container. |
+> | Playwright end-to-end tests | Not built. The journey is covered at HTTP and component level and was verified by hand in a browser. |
+> | Swagger / OpenAPI page | Not built. The contract is in section 11 and enforced by Zod schemas shared with the web app. |
+> | Job comparison view, interview-prep mode | Not built as separate views; both work through chat. |
+> | Fixtures in `fixtures/`, eval in `eval/` | Both live under `apps/api/` so the API image and tests can read them. |
+> | A second resume is rejected | A new resume replaces the old one and regenerates the reports. |
+> | Server-side refusal fallbacks | Not enabled; a refusal is handled as a neutral message. |
+> | Not in the plan | Embedding cache, rate-limit-aware retries, pinned requirement sections, a `/meta` endpoint and demo-mode badge. |
+
 ---
 
 ## 0. How to read this plan

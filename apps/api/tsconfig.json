@@ -11,5 +11,5 @@
     "incremental": true,
     "types": ["node", "vitest/globals"]
   },
-  "include": ["src", "test"]
+  "include": ["src", "test", "eval"]
 }

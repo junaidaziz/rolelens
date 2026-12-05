@@ -7,7 +7,12 @@ export type Effort = 'low' | 'medium' | 'high';
 
 /** Names the job a structured call is doing. Used for logs, traces and the fake. */
 export type ObjectPurpose =
-  'structure_resume' | 'structure_job' | 'query_analysis' | 'fit_verdicts' | 'summary';
+  | 'structure_resume'
+  | 'structure_job'
+  | 'query_analysis'
+  | 'fit_verdicts'
+  | 'summary'
+  | 'eval_judge';
 
 export interface ObjectRequest<T> {
   purpose: ObjectPurpose;

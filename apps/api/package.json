@@ -11,7 +11,8 @@
     "test:unit": "vitest run src",
     "test:int": "vitest run test",
     "test:watch": "vitest",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "eval": "vitest run --config vitest.eval.config.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

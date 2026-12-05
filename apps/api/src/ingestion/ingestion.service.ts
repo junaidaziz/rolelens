@@ -2,11 +2,12 @@ import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { type DocumentStatus, Prisma } from '@prisma/client';
 import type { DocumentKind, DocumentWarning } from '@rolelens/shared';
 import { AppError } from '../common/app-error';
+import { ENV, type Env } from '../config/config.module';
 import { EMBEDDING_GATEWAY, type EmbeddingGateway } from '../embeddings/embedding.gateway';
 import { type JobContext, JobQueueService } from '../jobs/job-queue.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { StorageService } from '../storage/storage.service';
-import { type ChunkDraft, chunkDocument } from './chunker';
+import { type ChunkDraft, chunkDocument, chunkFixedSize } from './chunker';
 import type { FileType } from './file-type';
 import { detectInjection } from './injection';
 import { guessKind } from './kind-check';
@@ -27,6 +28,7 @@ export class IngestionService implements OnModuleInit {
     private readonly structure: StructureService,
     private readonly jobs: JobQueueService,
     @Inject(EMBEDDING_GATEWAY) private readonly embeddings: EmbeddingGateway,
+    @Inject(ENV) private readonly env: Env,
   ) {}
 
   onModuleInit(): void {
@@ -72,7 +74,8 @@ export class IngestionService implements OnModuleInit {
       const title = deriveTitle(doc.kind, structured, doc.title);
 
       await this.setStatus(documentId, 'chunking');
-      const chunks = chunkDocument(text, { kind: doc.kind, label: doc.label, title });
+      const chunker = this.env.CHUNK_STRATEGY === 'fixed' ? chunkFixedSize : chunkDocument;
+      const chunks = chunker(text, { kind: doc.kind, label: doc.label, title });
       if (chunks.length === 0)
         throw new DocumentError('TEXT_TOO_SHORT', DOCUMENT_ERROR_MESSAGES.TEXT_TOO_SHORT);
 

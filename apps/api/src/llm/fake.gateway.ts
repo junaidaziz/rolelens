@@ -136,6 +136,8 @@ export class FakeLlmGateway implements LlmGateway {
         return fakeFitVerdicts(input as unknown as FitInput);
       case 'summary':
         return { summary: String(input.text).slice(0, 400) };
+      case 'eval_judge':
+        throw new Error('The eval judge needs a real model (LLM_PROVIDER=anthropic).');
     }
   }
 
