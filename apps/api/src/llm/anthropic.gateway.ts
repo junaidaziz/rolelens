@@ -94,7 +94,8 @@ export class AnthropicLlmGateway implements LlmGateway {
       response = await this.client.messages.parse(
         {
           model: request.model,
-          max_tokens: request.maxTokens ?? 8000,
+          // Reasoning tokens count toward max_tokens; leave room for them.
+          max_tokens: request.maxTokens ?? 16_000,
           system: request.system,
           messages: [{ role: 'user', content: request.prompt }],
           // No temperature: current models reject sampling parameters.

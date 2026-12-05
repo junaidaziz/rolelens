@@ -112,7 +112,7 @@ export class FitService implements OnModuleInit {
         schema: FitVerdictsSchema,
         input: { requirements: withEvidence },
         effort: this.env.FIT_EFFORT,
-        maxTokens: 12_000,
+        maxTokens: 16_000,
         timeoutMs: 120_000,
       });
 

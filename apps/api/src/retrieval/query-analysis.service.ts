@@ -44,7 +44,7 @@ export class QueryAnalysisService {
         schema: QueryAnalysisSchema,
         input,
         effort: 'low',
-        maxTokens: 2000,
+        maxTokens: 4000,
         timeoutMs: 8_000,
       });
       analysis = result.data;

@@ -1,0 +1,3 @@
+# Workspaces are private links; keep crawlers out.
+User-agent: *
+Disallow: /w/

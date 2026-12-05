@@ -246,7 +246,9 @@ export class ChatService {
           documents: toCitableDocuments(plan.chunks),
           question: prompt,
           effort: this.env.ANSWER_EFFORT,
-          maxTokens: 4000,
+          // Reasoning tokens count toward this limit, so it is set well above
+          // the length of a normal answer.
+          maxTokens: 16_000,
           signal: options.signal,
         })) {
           if (event.type === 'text') {
@@ -384,7 +386,7 @@ export class ChatService {
         schema: SummarySchema,
         input: { text },
         effort: 'low',
-        maxTokens: 1500,
+        maxTokens: 4000,
         timeoutMs: 15_000,
       });
       usages.push(usage);
