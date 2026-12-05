@@ -273,6 +273,8 @@ Claude-specific choices: structured outputs for every helper call (no parsing of
 | Browser (Playwright) | The sample-data journey end to end (fit overview, evidence, a cited answer, the source highlight, the trace, reload), adding a posting by paste, a disguised file being refused, an unknown workspace link, and the phone layout |
 | Web | Upload validation, document states, fit matrix, streamed rendering, citation click-through, XSS payloads in answers, keyboard behaviour, empty and error states |
 
+What was run, on which versions, and what is not verified is recorded in [`docs/verification.md`](docs/verification.md).
+
 ### Evaluation
 
 `pnpm eval` runs against real providers on a small hand-written dataset ([`apps/api/eval/dataset.json`](apps/api/eval/dataset.json)) over the synthetic fixtures.
