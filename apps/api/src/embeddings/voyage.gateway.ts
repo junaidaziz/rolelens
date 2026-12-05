@@ -31,14 +31,18 @@ export class VoyageEmbeddingGateway implements EmbeddingGateway {
     private readonly rateLimitWaitMs = 21_000,
   ) {}
 
-  async embed(texts: string[], kind: 'document' | 'query'): Promise<number[][]> {
+  async embed(
+    texts: string[],
+    kind: 'document' | 'query',
+    options: { background?: boolean } = {},
+  ): Promise<number[][]> {
     const out: number[][] = [];
     for (let i = 0; i < texts.length; i += BATCH_SIZE) {
       const batch = texts.slice(i, i + BATCH_SIZE);
       const json = await this.post(
         '/embeddings',
         { input: batch, model: this.model, input_type: kind },
-        kind === 'document', // indexing can wait; a search cannot
+        kind === 'document' || options.background === true, // background work can wait; a live search cannot
       );
       const parsed = EmbedResponse.safeParse(json);
       if (!parsed.success || parsed.data.data.length !== batch.length) {

@@ -16,7 +16,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "db:up": "docker compose up -d db",
-    "db:migrate": "pnpm --filter @rolelens/api exec prisma migrate deploy",
+    "db:migrate": "pnpm --filter @rolelens/api db:migrate",
     "eval": "pnpm --filter @rolelens/api eval"
   },
   "devDependencies": {

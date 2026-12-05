@@ -12,6 +12,7 @@
     "test:int": "vitest run test",
     "test:watch": "vitest",
     "postinstall": "prisma generate",
+    "db:migrate": "node --env-file-if-exists=../../.env node_modules/prisma/build/index.js migrate deploy",
     "eval": "vitest run --config vitest.eval.config.mts"
   },
   "dependencies": {

@@ -71,6 +71,16 @@ describe('VoyageEmbeddingGateway', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 
+  it('waits out a rate limit for a query embedded by a background job', async () => {
+    const { gw, fetchImpl } = gateway([
+      () => status(429),
+      () => status(429),
+      () => ok([[1, 2, 3]]),
+    ]);
+    expect(await gw.embed(['a'], 'query', { background: true })).toEqual([[1, 2, 3]]);
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+  });
+
   it('does not retry a client error such as a bad API key', async () => {
     const { gw, fetchImpl } = gateway([() => status(401), () => ok([[1, 2, 3]])]);
     await expect(gw.embed(['a'], 'document')).rejects.toMatchObject({ code: 'EMBEDDING_ERROR' });

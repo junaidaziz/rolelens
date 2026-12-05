@@ -31,7 +31,7 @@ describe('embedding cache', () => {
     await cache.embed(['alpha'], 'document');
     const spy = vi.spyOn(inner, 'embed');
     const out = await cache.embed(['beta', 'alpha', 'beta'], 'document');
-    expect(spy).toHaveBeenCalledWith(['beta'], 'document');
+    expect(spy).toHaveBeenCalledWith(['beta'], 'document', undefined);
     expect(out).toHaveLength(3);
     expect(out[0]).toEqual(out[2]);
     expect(out[0]).not.toEqual(out[1]);

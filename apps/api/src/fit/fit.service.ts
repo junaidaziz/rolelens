@@ -87,6 +87,7 @@ export class FitService implements OnModuleInit {
       const vectors = await this.embeddings.embed(
         requirements.map((r) => r.text),
         'query',
+        { background: true }, // runs in the job queue; wait out a rate limit
       );
       const withEvidence = [];
       for (const [i, requirement] of requirements.entries()) {

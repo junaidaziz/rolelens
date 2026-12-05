@@ -28,7 +28,11 @@ export class CachingEmbeddingGateway implements EmbeddingGateway {
     return this.inner.dimensions;
   }
 
-  async embed(texts: string[], kind: 'document' | 'query'): Promise<number[][]> {
+  async embed(
+    texts: string[],
+    kind: 'document' | 'query',
+    options?: { background?: boolean },
+  ): Promise<number[][]> {
     if (texts.length === 0) return [];
     const keys = texts.map((t) =>
       createHash('sha256').update(`${this.model}\n${kind}\n${t}`).digest('hex'),
@@ -40,6 +44,7 @@ export class CachingEmbeddingGateway implements EmbeddingGateway {
       const fresh = await this.inner.embed(
         missing.map((k) => texts[keys.indexOf(k)] as string),
         kind,
+        options,
       );
       missing.forEach((k, i) => cached.set(k, fresh[i] as number[]));
       await this.write(missing.map((k, i) => ({ key: k, vector: fresh[i] as number[] })));
