@@ -259,7 +259,7 @@ describe('chat API', () => {
     ]);
     expect(trace.cost_usd).toBe(0);
     expect(trace.models).toEqual({ answer: 'claude-opus-5-5', utility: 'claude-haiku-5-5' });
-    expect(trace.prompt_versions.chat).toBe('chat.system.v1');
+    expect(trace.prompt_versions.chat).toBe('chat.system.v2');
     expect(trace.signals.total_tokens).toBeGreaterThan(0);
     expect(trace.request_id).toBeTruthy();
   });

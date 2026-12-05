@@ -79,6 +79,26 @@ describe('selectChunks', () => {
     expect(new Set(unbalanced.map((c) => c.documentId))).toEqual(new Set(['d1']));
   });
 
+  it('U-R5b gives the priority document (the resume) a larger share without shrinking the others', () => {
+    // Five documents share the budget: an even split would leave the resume two passages.
+    const resume = [1, 2, 3, 4, 5, 6, 7].map((n) => candidate(`r${n}`, 'd0', 0.5 - n / 100));
+    const jobs = [1, 2, 3, 4].flatMap((d) =>
+      [1, 2, 3].map((n) => candidate(`j${d}${n}`, `d${d}`, 0.9 - n / 100)),
+    );
+    const base = { ...options, finalTopK: 8, balance: true };
+    const perDoc = (out: Candidate[], d: string) => out.filter((c) => c.documentId === d).length;
+
+    const even = selectChunks([...resume, ...jobs], base);
+    expect(perDoc(even, 'd0')).toBe(2);
+
+    const out = selectChunks([...resume, ...jobs], {
+      ...base,
+      priority: { documentId: 'd0', quota: 6 },
+    });
+    expect(perDoc(out, 'd0')).toBe(6);
+    for (const d of ['d1', 'd2', 'd3', 'd4']) expect(perDoc(out, d)).toBe(2);
+  });
+
   it('U-R6 drops weak vector-only matches but keeps keyword matches', () => {
     const out = selectChunks(
       [

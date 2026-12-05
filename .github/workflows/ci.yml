@@ -38,6 +38,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @rolelens/shared build
+      - name: Dependency audit (fails on high or critical advisories)
+        run: pnpm audit --audit-level high
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck

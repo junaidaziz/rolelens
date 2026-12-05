@@ -219,6 +219,9 @@ export class ChatService {
             ],
             documents: searchable,
             balance: searchable.length > 1,
+            priorityDocumentId: searchable.some((d) => d.id === resume?.id)
+              ? resume?.id
+              : undefined,
             // When the question is about specific postings, their requirements
             // are always part of the evidence.
             pin:

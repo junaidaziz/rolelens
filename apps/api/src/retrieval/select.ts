@@ -16,6 +16,13 @@ export interface SelectOptions {
   balance: boolean;
   /** Vector-only matches below this cosine similarity are treated as noise. */
   minSimilarity: number;
+  /**
+   * A document that gets a larger share when balancing. Used for the resume:
+   * every answer about "you" depends on it, and with several postings sharing
+   * the budget an even split leaves it two passages. That is how an answer
+   * ends up saying "your resume does not show this" about something it does show.
+   */
+  priority?: { documentId: string; quota: number };
 }
 
 const relevance = (c: Candidate) => c.rerankScore ?? c.rrfScore;
@@ -36,13 +43,20 @@ export function selectChunks(candidates: Candidate[], options: SelectOptions): C
   let chosen: Candidate[];
   const documents = new Set(relevant.map((c) => c.documentId));
   if (options.balance && documents.size > 1) {
-    const budget = Math.min(16, Math.max(options.finalTopK, documents.size * 2));
-    const quota = Math.max(2, Math.floor(budget / documents.size));
+    const baseBudget = Math.min(16, Math.max(options.finalTopK, documents.size * 2));
+    const quota = Math.max(2, Math.floor(baseBudget / documents.size));
+    const priority = options.priority;
+    const quotaFor = (documentId: string) =>
+      priority?.documentId === documentId ? Math.max(quota, priority.quota) : quota;
+    // The priority document's extra share is added to the budget, not taken from the others.
+    const budget =
+      baseBudget +
+      (priority && documents.has(priority.documentId) ? quotaFor(priority.documentId) - quota : 0);
     const taken = new Map<string, number>();
     chosen = [];
     for (const c of relevant) {
       const n = taken.get(c.documentId) ?? 0;
-      if (n < quota) {
+      if (n < quotaFor(c.documentId)) {
         chosen.push(c);
         taken.set(c.documentId, n + 1);
       }

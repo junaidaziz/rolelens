@@ -48,7 +48,12 @@ export interface RetrievalRequest {
    * not they resemble the wording of the question.
    */
   pin?: { documentIds: string[]; sections: string[] };
+  /** A document that must not be starved by balancing (the resume). See `selectChunks`. */
+  priorityDocumentId?: string;
 }
+
+/** Enough to cover a typical resume's sections in full. */
+export const PRIORITY_QUOTA = 6;
 
 export const MIN_SIMILARITY = 0.25;
 
@@ -138,6 +143,9 @@ export class RetrievalService {
     const selected = selectChunks(candidates, {
       finalTopK: request.finalTopK ?? this.env.FINAL_TOP_K,
       balance: request.balance,
+      priority: request.priorityDocumentId
+        ? { documentId: request.priorityDocumentId, quota: PRIORITY_QUOTA }
+        : undefined,
       // Keyword-only mode has no similarity; the floor does not apply.
       minSimilarity: mode === 'keyword' ? 0 : MIN_SIMILARITY,
     });

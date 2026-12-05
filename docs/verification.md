@@ -19,10 +19,10 @@ LLM_PROVIDER=fake EMBEDDING_PROVIDER=fake pnpm verify
 | `pnpm format:check` | pass |
 | `pnpm lint` | pass |
 | `pnpm typecheck` | pass |
-| API unit and integration tests (real Postgres with pgvector) | 210 passed |
+| API unit and integration tests (real Postgres with pgvector) | 215 passed |
 | Web component tests | 32 passed |
 | `pnpm build` (shared, API, Next.js production build) | pass |
-| Browser tests (Playwright, whole stack in demo mode), including an axe accessibility scan | 6 passed |
+| Browser tests (Playwright, whole stack in demo mode), including an axe accessibility scan | 8 passed |
 | `docker compose up --build -d --wait` | all three containers healthy; API readiness and web respond 200 |
 | `pnpm audit` | no known vulnerabilities |
 | GitHub Actions (Ubuntu, Node 24): both jobs | pass |
@@ -50,6 +50,11 @@ example can never again fail validation.
 | Manual run of the full journey with real models | Done; the screenshots and [demo video](demo.mp4) are from it |
 
 Evaluation results vary slightly between runs because the model's output does.
+
+The real miss in the answer evaluation (A14) was traced to passage balancing and
+fixed. With real embeddings the missed passage is now retrieved (the resume gets 6
+passages, up from 2). The 18-question run has **not** been repeated with real Claude
+since that fix: the API key reached its spending limit during the re-run.
 
 ## Not verified
 

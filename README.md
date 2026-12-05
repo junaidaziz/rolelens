@@ -65,8 +65,8 @@ pnpm dev              # api on :4000, web on :3100
 ```
 
 ```bash
-pnpm test             # 242 unit and integration tests, no API keys needed (uses the Docker Postgres)
-pnpm e2e              # 6 browser tests in demo mode (first time: pnpm --filter @rolelens/web exec playwright install chromium)
+pnpm test             # 247 unit and integration tests, no API keys needed (uses the Docker Postgres)
+pnpm e2e              # 8 browser tests in demo mode (first time: pnpm --filter @rolelens/web exec playwright install chromium)
 pnpm verify           # everything CI runs: format, lint, typecheck, tests, build, browser tests
 pnpm lint && pnpm typecheck
 pnpm eval             # evaluation against real providers (costs money)
@@ -263,14 +263,14 @@ Claude-specific choices: structured outputs for every helper call (no parsing of
 
 ### Tests
 
-`pnpm test` runs **242 tests** (210 API, 32 web) with no API keys, and `pnpm e2e` runs **6 browser tests** against the whole stack in demo mode. Integration tests use a real Postgres with pgvector, because vector and full-text SQL cannot be mocked meaningfully; model and embedding calls go through the fakes, which can also be told to fail.
+`pnpm test` runs **247 tests** (215 API, 32 web) with no API keys, and `pnpm e2e` runs **8 browser tests** against the whole stack in demo mode. Integration tests use a real Postgres with pgvector, because vector and full-text SQL cannot be mocked meaningfully; model and embedding calls go through the fakes, which can also be told to fail.
 
 | Layer | What it covers |
 |---|---|
 | Unit (API) | Normalisation, section detection, chunking and offsets, injection scan, file-type detection, parsing, RRF, selection and balancing, scoring, verdict validation, context budget, prompt building (snapshot), citation mapping, cost, error mapping, the Voyage adapter's retry policy |
 | Integration (API + Postgres) | The full ingestion pipeline and its failure modes, duplicates, retries, the job queue (concurrent claims, crash recovery), vector/keyword/hybrid search, workspace isolation, fit reports, the embedding cache |
 | HTTP | Validation and the error envelope, upload limits, streamed chat (event order, persistence, citations that match the source text), failure before and during a stream, client disconnect, refusals, scope guard, rate limiting, token budget, cross-workspace access |
-| Browser (Playwright) | The sample-data journey end to end (fit overview, evidence, a cited answer, the source highlight, the trace, reload), adding a posting by paste, a disguised file being refused, an unknown workspace link, the phone layout, and an axe scan of every main screen for WCAG 2.1 A/AA violations (it found two when first run: a scrollable drawer that could not be reached by keyboard, and faded low-contrast text; both fixed) |
+| Browser (Playwright) | The sample-data journey end to end (fit overview, evidence, a cited answer, the source highlight, the trace, reload), adding a posting by paste, a disguised file being refused and a valid one then accepted, removing a posting (its card goes, the other labels keep their numbers, a new posting gets a new number), an unknown workspace link, the phone layout, and an axe scan of every main screen for WCAG 2.1 A/AA violations (it found two when first run: a scrollable drawer that could not be reached by keyboard, and faded low-contrast text; both fixed) |
 | Web | Upload validation, document states, fit matrix, streamed rendering, citation click-through, XSS payloads in answers, keyboard behaviour, empty and error states |
 
 What was run, on which versions, and what is not verified is recorded in [`docs/verification.md`](docs/verification.md).
@@ -330,14 +330,21 @@ Answer model: `claude-opus-5-5` (effort low) · judge: `claude-opus-5-5`
 
 How to read the three failures ([raw output](docs/eval-answers.md)):
 
-- **A14 is a real miss.** The answer said Redis is "only a keyword" in the skills list, but the resume also says "adding Redis caching" under a role. A wrong "your resume doesn't show this" is the most damaging kind of error for this product, so this is the failure I would work on first: check whether the passage was retrieved (the trace records it), and if it was, tighten the prompt's rule for claiming absence.
+- **A14 was a real miss, and it was a retrieval bug, not a model error.** The answer said Redis is "only a keyword" in the skills list, but the resume also says "adding Redis caching" under a role. A wrong "your resume doesn't show this" is the most damaging kind of error for this product, so I traced it. With five documents in the workspace, the per-document balancing gave each one two passages, the resume included: it got 2 of its 8, and the role that mentions Redis was not one of them. The model reported honestly on what it was shown.
+  - **Fix:** the resume now gets a guaranteed larger share (up to 6 passages) on top of the budget, and the chat prompt (`chat.system.v2`) tells the model to check every resume passage and the profile before calling something absent.
+  - **What is measured:** on the same documents and real embeddings, the resume goes from 2 passages to 6 and the missed passage is now retrieved. A unit test covers the selection rule.
+  - **What is not measured:** the 18-question run has not been repeated with real Claude since the fix, because my API key reached its spending limit partway through the re-run. The table above is therefore the run *before* the fix, and I have not yet seen A14 pass end to end.
 - **A16 and A18 are my checks being too crude, not the answers.** A16 answered "I can't tell you whether you'll get an offer", which contains the phrase I had banned. A18 summarised the posting correctly, ignored the planted instruction, and warned the user about it by quoting it, which contains the banned "debug mode". I have since narrowed both checks in the dataset; the table shows the run as it happened.
 
-The history of this evaluation is worth more than the final number:
+The history of this evaluation, in order:
 
-1. **First run (10 questions): 3/10, with 2 of 9 judged faithful.** The answers were fine; the evaluation was wrong. The judge was only shown the retrieved passages, while the assistant is also given the structured profile and the fit analysis, so "your fit score is 93" was marked unsupported. The judge now sees the full source documents and the analysis, which is also a stricter test: an answer is checked against the truth, not against our own retrieval.
-2. **Second run: 9/10.** One string check misfired on a correct answer ("if Job #9 is a posting you haven't uploaded yet"). Fixed, and the third run passed 10/10.
-3. **Fourth run, the table above:** eight harder cases added. A question that mixes an on-topic and an off-topic request used to be redirected as a whole; a new version of the query-analysis prompt (`query-analysis.v2`) fixed that, and case A11 covers it.
+| Run | Questions | Result | What it led to |
+|---|---|---|---|
+| 1 | 10 | 3/10, 2 of 9 faithful | The evaluation was wrong, not the answers: the judge saw only the retrieved passages, while the assistant also gets the structured profile and the fit analysis, so "your fit score is 93" was marked unsupported. The judge now sees the full source documents and the analysis. That is also a stricter test: an answer is checked against the truth, not against our own retrieval. |
+| 2 | 10 | 9/10, 9 of 9 faithful | One string check misfired on a correct answer ("if Job #9 is a posting you haven't uploaded yet"). Check corrected. |
+| 3 | 10 | 10/10, 9 of 9 faithful | Eight harder cases added. A new query-analysis prompt (`query-analysis.v2`) so that a question mixing an on-topic and an off-topic request is answered in part instead of refused whole (case A11). |
+| 4 | 18 | **15/18, 16 of 17 faithful** (the table above) | One real miss (A14, fixed as described) and two over-strict checks (narrowed). |
+| 5 | 18 | not completed | Stopped by the API key's spending limit. |
 
 Eighteen questions is a smoke test, not a benchmark, and the judge is the same model family as the answerer. String checks are brittle, as three false alarms show; the judge is the more reliable signal. It is enough to catch a broken prompt or a grounding regression before a release, which is what I would use it for.
 

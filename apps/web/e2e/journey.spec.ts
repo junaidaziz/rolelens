@@ -113,3 +113,73 @@ test('an unknown workspace link shows a way back, not a broken page', async ({ p
   await page.goto('/w/00000000-0000-4000-8000-000000000000');
   await expect(page.getByText(/not found|deleted/i).first()).toBeVisible();
 });
+
+test('removing a posting drops its card and leaves the other labels unchanged', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Try with sample data' }).click();
+  const rail = page.getByRole('navigation', { name: 'Your documents' });
+  await expect(rail.getByRole('button', { name: 'View' })).toHaveCount(4);
+  const overview = page.getByRole('main');
+  await expect(overview.getByRole('button', { name: /Job #2/ })).toHaveCount(1);
+
+  await rail.getByRole('button', { name: 'Remove Job #2' }).click();
+
+  // The posting disappears from the rail and from the fit overview.
+  await expect(rail.getByRole('button', { name: 'Remove Job #2' })).toHaveCount(0);
+  await expect(overview.getByRole('button', { name: /Job #2/ })).toHaveCount(0);
+  // Job #3 keeps its number: "Job #3" in an earlier answer must still mean the same posting.
+  await expect(rail.getByRole('button', { name: 'Remove Job #1' })).toBeVisible();
+  await expect(rail.getByRole('button', { name: 'Remove Job #3' })).toBeVisible();
+  await expect(rail.getByText('Job postings (2/10)')).toBeVisible();
+
+  // A posting added afterwards gets a new number, not the freed one.
+  await rail.getByRole('button', { name: 'Add a job posting' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('tab').nth(1).click();
+  await dialog.getByRole('textbox').fill(POSTING);
+  await dialog.getByRole('button', { name: 'Add job posting' }).click();
+  await expect(rail.getByRole('button', { name: 'Remove Job #4' })).toBeVisible();
+  await expect(rail.getByRole('button', { name: 'Remove Job #2' })).toHaveCount(0);
+
+  // And it survives a reload.
+  await page.reload();
+  await expect(rail.getByRole('button', { name: 'Remove Job #4' })).toBeVisible();
+  await expect(rail.getByRole('button', { name: 'Remove Job #2' })).toHaveCount(0);
+});
+
+test('after a refused file, a valid one uploads and is processed', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Start with my documents' }).click();
+  await page.getByRole('button', { name: 'Add your resume' }).first().click();
+  const dialog = page.getByRole('dialog');
+  const input = dialog.getByLabel('Choose a resume file');
+  await input.setInputFiles({
+    name: 'resume.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]),
+  });
+  await expect(dialog.getByRole('alert')).toBeVisible();
+
+  await input.setInputFiles({
+    name: 'resume.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from(
+      [
+        'Alex Morgan',
+        'Summary',
+        'Data engineer with 6 years of experience building batch and streaming pipelines.',
+        'Experience',
+        'Data Engineer, Lumen Retail, 2019 - Present',
+        '- Built Airflow and dbt pipelines feeding the analytics warehouse.',
+        '- Wrote Python and SQL data quality checks used by four teams.',
+        'Skills',
+        'Python, SQL, Airflow, dbt, Kafka, PostgreSQL',
+      ].join('\n'),
+    ),
+  });
+  const rail = page.getByRole('navigation', { name: 'Your documents' });
+  await expect(rail.getByRole('button', { name: 'View' })).toHaveCount(1);
+  await expect(rail.getByRole('button', { name: 'Remove Resume' })).toBeVisible();
+});
