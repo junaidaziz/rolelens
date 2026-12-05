@@ -988,7 +988,7 @@ Even two or three of these with honest numbers is strong evidence of method. The
 | Health | Liveness and readiness endpoints |
 | Metrics [A] | Describe Prometheus/CloudWatch metrics (request rate, error rate, latency histograms, queue depth, token spend); not built |
 
-**Privacy rule for telemetry:** never log document text, resume content, questions or answers at `info` level. Log IDs, sizes and counts. Content appears only in the DB (trace table) and behind a `LOG_CONTENT=true` debug flag that is off by default.
+**Privacy rule for telemetry:** never log document text, resume content, questions or answers at `info` level. Log IDs, sizes and counts. Content appears only in the DB (trace table). (A `LOG_CONTENT` debug flag was planned and then dropped: there is no setting that makes the logger write content.)
 
 ---
 
@@ -1099,7 +1099,7 @@ rolelens/
 
 ### 20.1 Environment variables (`.env.example`)
 
-`ANTHROPIC_API_KEY`, `VOYAGE_API_KEY`, `DATABASE_URL`, `ANSWER_MODEL=claude-opus-5-5`, `UTILITY_MODEL=claude-haiku-5-5`, `ANSWER_EFFORT=low`, `FIT_EFFORT=medium`, `EMBEDDING_MODEL`, `EMBEDDING_DIM`, `RERANK_ENABLED=false`, `RERANK_MODEL`, `FINAL_TOP_K=8`, `MAX_UPLOAD_MB=5`, `MAX_JOBS_PER_WORKSPACE=10`, `DAILY_TOKEN_BUDGET`, `STORAGE_DIR`, `WEB_ORIGIN`, `LOG_LEVEL`, `LOG_CONTENT=false`, `OTEL_EXPORTER_OTLP_ENDPOINT` (optional), `LLM_PROVIDER=anthropic|fake`, `EMBEDDING_PROVIDER=voyage|fake`.
+`ANTHROPIC_API_KEY`, `VOYAGE_API_KEY`, `DATABASE_URL`, `ANSWER_MODEL=claude-opus-5-5`, `UTILITY_MODEL=claude-haiku-5-5`, `ANSWER_EFFORT=low`, `FIT_EFFORT=medium`, `EMBEDDING_MODEL`, `EMBEDDING_DIM`, `RERANK_ENABLED=false`, `RERANK_MODEL`, `FINAL_TOP_K=8`, `MAX_UPLOAD_MB=5`, `MAX_JOBS_PER_WORKSPACE=10`, `DAILY_TOKEN_BUDGET`, `STORAGE_DIR`, `WEB_ORIGIN`, `LOG_LEVEL`, `OTEL_EXPORTER_OTLP_ENDPOINT` (optional), `LLM_PROVIDER=anthropic|fake`, `EMBEDDING_PROVIDER=voyage|fake`.
 
 `fake` providers let a reviewer boot the whole app and click around without any API key — a small thing that removes the most common reason a take-home fails to run.
 

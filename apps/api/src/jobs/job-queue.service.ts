@@ -58,10 +58,24 @@ export class JobQueueService implements OnApplicationBootstrap, OnModuleDestroy 
     this.handlers.set(type, handler);
   }
 
-  async enqueue(type: JobType, payload: Record<string, string>): Promise<string> {
-    const job = await this.prisma.job.create({ data: { type, payload } });
-    this.kick();
+  /**
+   * Queue a job. Pass the caller's transaction to make "the row exists" and
+   * "its job exists" one fact: neither is saved without the other. The job is
+   * then only visible after commit, so the caller calls wake() afterwards.
+   */
+  async enqueue(
+    type: JobType,
+    payload: Record<string, string>,
+    tx?: Prisma.TransactionClient,
+  ): Promise<string> {
+    const job = await (tx ?? this.prisma).job.create({ data: { type, payload } });
+    if (!tx) this.kick();
     return job.id;
+  }
+
+  /** Start work now instead of waiting for the next poll. */
+  wake(): void {
+    this.kick();
   }
 
   onApplicationBootstrap(): void {

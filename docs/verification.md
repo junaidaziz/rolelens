@@ -19,7 +19,7 @@ LLM_PROVIDER=fake EMBEDDING_PROVIDER=fake pnpm verify
 | `pnpm format:check` | pass |
 | `pnpm lint` | pass |
 | `pnpm typecheck` | pass |
-| API unit and integration tests (real Postgres with pgvector) | 215 passed |
+| API unit and integration tests (real Postgres with pgvector) | 222 passed |
 | Web component tests | 32 passed |
 | `pnpm build` (shared, API, Next.js production build) | pass |
 | Browser tests (Playwright, whole stack in demo mode), including an axe accessibility scan | 8 passed |

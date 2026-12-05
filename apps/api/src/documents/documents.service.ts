@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Inject, Injectable } from '@nestjs/common';
-import type { Document } from '@prisma/client';
+import type { Document, Prisma } from '@prisma/client';
 import type {
   DocumentDetailDto,
   DocumentDto,
@@ -68,7 +68,7 @@ export class DocumentsService {
       mimeType: type,
       sizeBytes: file.size,
       storageKey,
-      beforeEnqueue: () => this.storage.put(storageKey, file.buffer),
+      writeFile: () => this.storage.put(storageKey, file.buffer),
     });
   }
 
@@ -127,7 +127,7 @@ export class DocumentsService {
       sizeBytes: number;
       storageKey?: string;
       rawText?: string;
-      beforeEnqueue?: () => Promise<void>;
+      writeFile?: () => Promise<void>;
     },
   ): Promise<DocumentDto> {
     const duplicate = await this.prisma.document.findUnique({
@@ -135,38 +135,66 @@ export class DocumentsService {
     });
     if (duplicate) return { ...toDto(duplicate), duplicate: true };
 
-    const { beforeEnqueue, ...data } = input;
-    await beforeEnqueue?.();
+    const { writeFile, ...data } = input;
+    // The file goes first, so a saved document always has its bytes. If the
+    // transaction below fails, the file is removed again; if the process dies
+    // in between, the maintenance sweep removes it.
+    await writeFile?.();
 
-    const doc = await this.prisma.$transaction(async (tx) => {
-      if (kind === 'resume') {
-        // One resume per workspace: a new upload replaces the old one.
-        const old = await tx.document.findMany({ where: { workspaceId, kind: 'resume' } });
-        await tx.document.deleteMany({ where: { id: { in: old.map((d) => d.id) } } });
-        await tx.fitReport.updateMany({ where: { workspaceId }, data: { status: 'stale' } });
-        for (const d of old) if (d.storageKey) await this.storage.delete(d.storageKey);
-        return tx.document.create({ data: { ...data, workspaceId, kind, label: 'Resume' } });
-      }
-      const count = await tx.document.count({ where: { workspaceId, kind: 'job' } });
-      if (count >= this.env.MAX_JOBS_PER_WORKSPACE) {
-        throw new AppError(
-          'LIMIT_REACHED',
-          `You can compare up to ${this.env.MAX_JOBS_PER_WORKSPACE} job postings. Remove one to add another.`,
-        );
-      }
-      // The counter only goes up, so "Job #2" never changes meaning after a delete.
-      const workspace = await tx.workspace.update({
-        where: { id: workspaceId },
-        data: { nextJobOrdinal: { increment: 1 }, lastActiveAt: new Date() },
+    const replacedFiles: string[] = [];
+    let doc: Document;
+    try {
+      doc = await this.prisma.$transaction(async (tx) => {
+        const created = await this.insert(tx, workspaceId, kind, data, replacedFiles);
+        // Same transaction: a document is never saved without its job.
+        await this.jobs.enqueue('ingest_document', { documentId: created.id }, tx);
+        return created;
       });
-      const ordinal = workspace.nextJobOrdinal - 1;
-      return tx.document.create({
-        data: { ...data, workspaceId, kind, ordinal, label: `Job #${ordinal}` },
-      });
-    });
-
-    await this.jobs.enqueue('ingest_document', { documentId: doc.id });
+    } catch (err) {
+      if (input.storageKey) await this.storage.deleteQuietly([input.storageKey]);
+      throw err;
+    }
+    this.jobs.wake();
+    // Only after commit: a rollback must not have destroyed the old resume's file.
+    await this.storage.deleteQuietly(replacedFiles);
     return toDto(doc);
+  }
+
+  private async insert(
+    tx: Prisma.TransactionClient,
+    workspaceId: string,
+    kind: DocumentKind,
+    data: Omit<Prisma.DocumentUncheckedCreateInput, 'workspaceId' | 'kind' | 'label'>,
+    replacedFiles: string[],
+  ): Promise<Document> {
+    if (kind === 'resume') {
+      // One resume per workspace: a new upload replaces the old one.
+      const old = await tx.document.findMany({ where: { workspaceId, kind: 'resume' } });
+      await tx.document.deleteMany({ where: { id: { in: old.map((d) => d.id) } } });
+      await tx.fitReport.updateMany({ where: { workspaceId }, data: { status: 'stale' } });
+      await tx.workspace.update({
+        where: { id: workspaceId },
+        data: { lastActiveAt: new Date() },
+      });
+      for (const d of old) if (d.storageKey) replacedFiles.push(d.storageKey);
+      return tx.document.create({ data: { ...data, workspaceId, kind, label: 'Resume' } });
+    }
+    const count = await tx.document.count({ where: { workspaceId, kind: 'job' } });
+    if (count >= this.env.MAX_JOBS_PER_WORKSPACE) {
+      throw new AppError(
+        'LIMIT_REACHED',
+        `You can compare up to ${this.env.MAX_JOBS_PER_WORKSPACE} job postings. Remove one to add another.`,
+      );
+    }
+    // The counter only goes up, so "Job #2" never changes meaning after a delete.
+    const workspace = await tx.workspace.update({
+      where: { id: workspaceId },
+      data: { nextJobOrdinal: { increment: 1 }, lastActiveAt: new Date() },
+    });
+    const ordinal = workspace.nextJobOrdinal - 1;
+    return tx.document.create({
+      data: { ...data, workspaceId, kind, ordinal, label: `Job #${ordinal}` },
+    });
   }
 
   async list(workspaceId: string): Promise<DocumentDto[]> {
@@ -211,21 +239,28 @@ export class DocumentsService {
     if (doc.status !== 'failed') {
       throw new AppError('CONFLICT', 'Only documents that failed to process can be retried.');
     }
-    const updated = await this.prisma.document.update({
-      where: { id },
-      data: { status: 'queued', errorCode: null, errorMessage: null },
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const row = await tx.document.update({
+        where: { id },
+        data: { status: 'queued', errorCode: null, errorMessage: null },
+      });
+      await this.jobs.enqueue('ingest_document', { documentId: id }, tx);
+      return row;
     });
-    await this.jobs.enqueue('ingest_document', { documentId: id });
+    this.jobs.wake();
     return toDto(updated);
   }
 
   async delete(workspaceId: string, id: string): Promise<void> {
     const doc = await this.find(workspaceId, id);
+    // The file goes first. If that fails, the request fails with everything
+    // still in place and can be repeated; we never report "deleted" while the
+    // user's file is still on disk.
+    if (doc.storageKey) await this.storage.delete(doc.storageKey);
     await this.prisma.$transaction(async (tx) => {
       await tx.document.delete({ where: { id } }); // chunks and the job's fit report cascade
       if (doc.kind === 'resume') await tx.fitReport.deleteMany({ where: { workspaceId } });
     });
-    if (doc.storageKey) await this.storage.delete(doc.storageKey);
   }
 
   /** Scoped by workspace: an id from another workspace is simply "not found". */

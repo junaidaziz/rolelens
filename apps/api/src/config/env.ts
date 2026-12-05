@@ -19,7 +19,6 @@ const schema = z
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
       .default('info'),
-    LOG_CONTENT: bool,
 
     LLM_PROVIDER: z.enum(['anthropic', 'fake']).default('anthropic'),
     EMBEDDING_PROVIDER: z.enum(['voyage', 'fake']).default('voyage'),
@@ -48,6 +47,8 @@ const schema = z
     RATE_LIMIT_PER_MIN: int(240),
     RATE_LIMIT_CHAT_PER_MIN: int(20),
     RATE_LIMIT_UPLOAD_PER_MIN: int(30),
+    /** Workspaces unused for this many days are deleted with their files. 0 keeps them. */
+    WORKSPACE_RETENTION_DAYS: z.coerce.number().int().min(0).default(30),
     /** Proxies in front of the API. Needed for per-IP limits behind a load balancer. */
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
     /** When set, GET /metrics requires `Authorization: Bearer <token>`. */

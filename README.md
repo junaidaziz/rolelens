@@ -65,7 +65,7 @@ pnpm dev              # api on :4000, web on :3100
 ```
 
 ```bash
-pnpm test             # 247 unit and integration tests, no API keys needed (uses the Docker Postgres)
+pnpm test             # 254 unit and integration tests, no API keys needed (uses the Docker Postgres)
 pnpm e2e              # 8 browser tests in demo mode (first time: pnpm --filter @rolelens/web exec playwright install chromium)
 pnpm verify           # everything CI runs: format, lint, typecheck, tests, build, browser tests
 pnpm lint && pnpm typecheck
@@ -167,13 +167,13 @@ packages/shared   Zod schemas, wire types and error codes used by both
 
 ### 4.1 Why RAG at all, when these documents would fit in the context window?
 
-A resume and a few postings are small. Putting everything into one prompt would work for a demo, and it is fair to say so. I still built retrieval, for three reasons:
+I asked myself this before writing any retrieval code, because the honest answer is that a resume and three postings fit in one prompt. For a demo, pasting everything in would work. I built retrieval anyway, for three reasons.
 
-- **"What am I missing?" cannot be answered by similarity search**, and stuffing documents into a prompt does not make the answer checkable either. A missing skill is, by definition, not in the resume. So the analytical questions are answered from a *structured* comparison (each requirement classified, with evidence), and retrieval supplies the passages that back each claim.
-- **Citations need passages.** Retrieval gives small, addressable units that a citation can point at and the UI can highlight.
-- **Cost and focus grow with the number of postings.** Ten postings in every prompt is ten times the tokens and more room for the model to mix them up. Routing "Job #2" to Job #2's chunks keeps prompts small and answers on target.
+- **The main question is not a search problem.** "What am I missing for Job #1?" asks for something that is not in the resume, so no similarity search can find it, and a bigger prompt does not make the answer checkable either. I answer it from a structured comparison instead: every requirement of the posting gets a verdict (met, partial, missing) with the evidence for it. Retrieval then supplies the passages that back each claim.
+- **A citation has to point at something.** I wanted every factual sentence to link to the exact text it came from. That needs small passages with known positions in the source, which is what chunking and retrieval give me.
+- **It should still work with ten postings.** Sending every document on every turn multiplies the cost and gives the model more chances to confuse one posting with another. Sending only Job #2's passages for a question about Job #2 keeps the prompt small and the answer on target.
 
-So the pipeline is hybrid in two senses: structured extraction *plus* retrieval, and within retrieval, vector *plus* keyword search.
+So the design is hybrid twice over: structured extraction together with retrieval, and inside retrieval, vector search together with keyword search.
 
 ### 4.2 Choices considered
 
@@ -243,19 +243,21 @@ Claude-specific choices: structured outputs for every helper call (no parsing of
 
 ## 5. Key technical decisions
 
-**The fit score is computed by code.** Asking a model for "a score out of 100" produces a number nobody can audit and that shifts between runs. Here the model classifies each requirement with evidence, code checks the evidence, and a ten-line function turns verdicts into a score: must-haves weigh 3, nice-to-haves 1; met = 1, partial = 0.5, missing = 0. The same design blunts prompt injection: a verdict without real evidence does not count.
+These are the decisions I would defend first, with what each one cost.
 
-**Providers sit behind two interfaces.** `LlmGateway` and `EmbeddingGateway` are the only places that import a vendor SDK. Their fake implementations are deterministic, which gives three things at once: a test suite that needs no API key, a CI run that costs nothing, and a demo mode for a reviewer without keys.
+**The model gives verdicts; code gives the score.** I did not want a "78/100" that nobody can explain and that changes between runs. The model classifies each requirement and must point at evidence. Code checks that the evidence exists, then a small function computes the score: must-haves weigh 3, nice-to-haves 1; met counts 1, partial 0.5, missing 0. A verdict without real evidence is downgraded, which also means text planted in a posting cannot set its own score. The cost is that the score is only as good as the requirement list the model extracts.
 
-**Postgres is the only stateful service.** Relational data, vectors, full-text search, the job queue and the embedding cache all live in it. At this scale that is simpler to run and reason about than three specialised stores; section 8 lists what I would split out and when.
+**Both providers sit behind an interface, each with a fake.** Only `llm/` and `embeddings/` import a vendor SDK. The fakes are deterministic, and that one choice paid for itself three times: the tests need no API key, CI costs nothing, and a reviewer without keys can run the product in demo mode. The cost is that the fake answers are crude, so quality has to be measured separately, against the real model (section 6).
 
-**Every chunk maps back to the source.** Offsets are kept from ingestion to citation, and an integration test asserts that every stored citation's range, sliced from the document, equals the quoted text.
+**Postgres is the only stateful service.** Rows, vectors, full-text search, the job queue, the embedding cache and the one-answer-at-a-time lease all live in it. At this size, one database to run, back up and reason about beats three specialised stores. I know where it stops scaling, and section 8 says what I would split out first.
 
-**Optional stages degrade instead of failing.** Query analysis falls back to rules; reranking falls back to fused order; a failed profile extraction leaves the document searchable; a failed retrieval still answers from the structured profiles; a failed history summary drops old turns. Only the answer itself is essential.
+**Every chunk is an exact span of the source text.** Character offsets are kept from ingestion all the way to the citation, and a test checks that each stored citation, sliced out of the document, equals the quoted text. This rules out any chunking trick that rewrites text, and it is the reason click-to-highlight works.
 
-**Streaming errors are split by timing.** Anything that can be refused up front is an ordinary HTTP error. Once the stream has started, failures arrive as an `error` event, and the partial answer is saved rather than lost.
+**Only the answer itself is allowed to fail a request.** Query analysis falls back to rules, reranking to the fused order, a failed retrieval to the structured profiles, a failed summary to dropping old turns. I saw this work for real: when the embedding provider rate-limited two evaluation questions, the app still answered correctly from the profiles and said it had no passages to cite.
 
-**No authentication.** A workspace is an unguessable UUID in the URL. That keeps the demo frictionless, and it is not security; see section 8.
+**Files and rows are ordered to fail safe.** No transaction covers both the disk and the database, so each write path is ordered so that a failure in the middle leaves nothing half done: a document is saved in the same transaction as its job, a file is removed before the rows that point at it, and an hourly sweep deletes files nothing refers to. Failure-injection tests cover each case.
+
+**No login.** A workspace is an unguessable link. That makes the demo frictionless and it is not security: anyone with the link can read and delete the workspace. It is the first thing I would change for real users.
 
 ---
 
@@ -263,12 +265,12 @@ Claude-specific choices: structured outputs for every helper call (no parsing of
 
 ### Tests
 
-`pnpm test` runs **247 tests** (215 API, 32 web) with no API keys, and `pnpm e2e` runs **8 browser tests** against the whole stack in demo mode. Integration tests use a real Postgres with pgvector, because vector and full-text SQL cannot be mocked meaningfully; model and embedding calls go through the fakes, which can also be told to fail.
+`pnpm test` runs **254 tests** (222 API, 32 web) with no API keys, and `pnpm e2e` runs **8 browser tests** against the whole stack in demo mode. Integration tests use a real Postgres with pgvector, because vector and full-text SQL cannot be mocked meaningfully; model and embedding calls go through the fakes, which can also be told to fail.
 
 | Layer | What it covers |
 |---|---|
 | Unit (API) | Normalisation, section detection, chunking and offsets, injection scan, file-type detection, parsing, RRF, selection and balancing, scoring, verdict validation, context budget, prompt building (snapshot), citation mapping, cost, error mapping, the Voyage adapter's retry policy |
-| Integration (API + Postgres) | The full ingestion pipeline and its failure modes, duplicates, retries, the job queue (concurrent claims, crash recovery), vector/keyword/hybrid search, workspace isolation, fit reports, the embedding cache |
+| Integration (API + Postgres) | The full ingestion pipeline and its failure modes, duplicates, retries, the job queue (concurrent claims, crash recovery), vector/keyword/hybrid search, workspace isolation, fit reports, the embedding cache, and failure injection between disk and database (a refused upload leaves no file, a document is never saved without its job, a failed delete can be repeated, orphan files are swept, idle workspaces are purged) |
 | HTTP | Validation and the error envelope, upload limits, streamed chat (event order, persistence, citations that match the source text), failure before and during a stream, client disconnect, refusals, scope guard, rate limiting, token budget, cross-workspace access |
 | Browser (Playwright) | The sample-data journey end to end (fit overview, evidence, a cited answer, the source highlight, the trace, reload), adding a posting by paste, a disguised file being refused and a valid one then accepted, removing a posting (its card goes, the other labels keep their numbers, a new posting gets a new number), an unknown workspace link, the phone layout, and an axe scan of every main screen for WCAG 2.1 A/AA violations (it found two when first run: a scrollable drawer that could not be reached by keyboard, and faded low-contrast text; both fixed) |
 | Web | Upload validation, document states, fit matrix, streamed rendering, citation click-through, XSS payloads in answers, keyboard behaviour, empty and error states |
@@ -422,7 +424,7 @@ The same shape maps to GCP (Cloud Run, Cloud SQL, GCS, Pub/Sub) or Azure (Contai
 ### What else production needs
 
 - **Authentication and tenancy:** real accounts (OIDC), row-level security, an audit log. Today a workspace id is the only boundary.
-- **Data protection:** resumes are personal data. Encryption at rest with KMS, a retention policy with automatic deletion of idle workspaces, data-processing terms with the model and embedding providers, regional data residency.
+- **Data protection:** resumes are personal data. Encryption at rest with KMS, data-processing terms with the model and embedding providers, regional data residency.
 - **AI release process:** the eval as a gate in CI for prompt, model and retrieval changes; prompts and models rolled out behind flags; online monitoring of feedback rate, uncited-answer rate and "not found" rate; sampled human review.
 - **Operations:** dashboards and alerts on error rate, latency, queue age and spend; SLOs; runbooks; backups with point-in-time recovery; a procedure for re-embedding when the embedding model changes (the model name is stored per document for this).
 
@@ -456,34 +458,32 @@ The same shape maps to GCP (Cloud Run, Cloud SQL, GCS, Pub/Sub) or Azure (Contai
 
 ## 10. How I used AI tools
 
-> **Note to self before submitting:** rewrite this section in my own words. The facts below are accurate for how this repository was built.
+Claude Code wrote most of the code in this repository. My part was deciding what to build, writing down the rules it had to follow, reviewing what came back, and running the product and the evaluations to find out where it was wrong. I would rather say that plainly than leave it to be guessed.
 
-I used Claude Code as the main implementation tool, working from a written plan.
+**What made it repeatable**
 
-**How I made it repeatable**
+- **The plan came first.** [`PLAN.md`](PLAN.md) existed before any code: scope and what was cut, the data model, the API contract, the error catalogue, the edge cases and a numbered list of test cases. The work then followed it one milestone at a time.
+- **The rules live in the repository.** [`CLAUDE.md`](CLAUDE.md) holds the conventions the assistant must follow here: pure logic separated from I/O, providers behind interfaces, tests that never call a paid API, validation at every boundary, scores computed in code, no document text in logs, and asking before adding a dependency.
+- **The feedback loop is fast and free.** With fake providers and a real test database, the whole suite runs after every change at no cost. Most defects were caught by a failing test, not by reading code.
+- **Assumptions were checked, not trusted.** For fast-moving APIs I had it read the installed SDK's types and make a live call instead of relying on what the model remembered.
 
-- **Plan first.** [`PLAN.md`](PLAN.md) was written before any code: scope with cut lines, data model, API contract, error catalogue, edge cases and numbered test cases. Implementation followed it milestone by milestone.
-- **Conventions in the repo.** [`CLAUDE.md`](CLAUDE.md) states the rules an assistant must follow here: pure core and thin edges, providers behind interfaces, tests never call paid APIs, Zod at boundaries, scores computed in code, no document text in logs, ask before adding a dependency.
-- **A fast, free feedback loop.** Deterministic fake providers and a real test database mean the assistant can run the whole suite after every change. Most of the defects below were caught by tests it wrote and ran, not by reading code.
-- **Spikes before building on an assumption.** Fast-moving APIs were checked against the installed SDK's types and a live call rather than trusted from memory.
+**Where it was wrong, and what caught it**
 
-**Where the assistant's first attempt was wrong, and what caught it**
+- **The first evaluation scored 3 out of 10, and the evaluation was the bug.** The judge was shown less context than the assistant had, so correct answers were marked unsupported. Reading the transcripts showed it, not the score.
+- **A real wrong answer.** Asked which databases I had worked with, the assistant said Redis was "only a keyword" although a role describes using it. The cause was in retrieval: with five documents sharing the passage budget, the resume got 2 of its 8 passages. The evaluation caught it; the fix is described in section 6.
+- **Jobs that were queued but never ran.** A timestamp set by the application was compared with the database's clock, and a small difference between host and container hid new jobs. An intermittently failing integration test exposed it.
+- **Keyword search could not find "Node.js".** Postgres indexed it as one host-like token. A retrieval test caught it.
+- **CI failed on the example environment file.** It contained a value the validation rejected, which only showed up in the Docker job on a clean machine.
+- **An accessibility scan found two problems** I had not noticed by hand: a scrolling panel the keyboard could not reach, and low-contrast text.
 
-- Job scheduling compared a timestamp set by the application with the database's `now()`. A small clock difference between host and container made freshly queued jobs invisible. An integration test failed intermittently; the fix was to use one clock.
-- Keyword search could not find "Node.js": Postgres indexed it as a single host-like token. A retrieval test exposed it; punctuation is now split before indexing.
-- A gap question about "Job #1" retrieved nothing from Job #1, because the wording of the question did not resemble the requirements. This led to pinning the targeted posting's requirement sections.
-- The embedding provider's free tier allows 3 requests per minute. The first real run failed, which led to batching requirement embeddings, waiting out rate limits during background work, and the embedding cache.
-- A lint rule that prefers type-only imports silently breaks NestJS dependency injection. It is disabled with a comment explaining why.
+**What I do and avoid**
 
-**My do's and don'ts**
-
-- Do write the spec, the interfaces and the test list first; delegate implementation.
-- Do make the assistant run lint, types and tests before it says something is done.
-- Do review tests harder than code: a wrong test hides a wrong implementation.
-- Don't let it choose the architecture, add dependencies or widen scope on its own.
-- Don't accept code I cannot explain.
-- Don't trust its memory of a fast-moving API; check the installed version.
-- Don't paste secrets or real personal data into a prompt. All fixtures here are synthetic.
+- I write the spec, the interfaces and the list of tests first, and delegate the implementation.
+- I make the assistant run lint, types and tests before it reports anything as done, and I ask what it did not verify.
+- I read the tests more carefully than the code, because a wrong test hides a wrong implementation.
+- I do not let it choose the architecture, add dependencies or widen the scope on its own.
+- I do not keep code I cannot explain.
+- I do not put real personal data into a prompt. Every resume and posting here is synthetic.
 
 ---
 
@@ -498,6 +498,8 @@ I used Claude Code as the main implementation tool, working from a written plan.
 - Questions about a posting that does not exist, off-topic questions, questions asked before documents are ready, empty and over-long questions.
 - Failures before and during a streamed answer, a user pressing Stop, a browser disconnecting, a second question while one is streaming.
 - A process crash mid-ingestion (stuck jobs are recovered).
+- A failure between writing a file and saving its row, or between deleting them: nothing is left half done, and an hourly sweep removes any file no document refers to.
+- Workspaces unused for 30 days (`WORKSPACE_RETENTION_DAYS`) are deleted with their files. "Delete my data" does the same on request. The embedding cache keeps hashes and vectors only, never text.
 
 **Not handled**
 
@@ -510,18 +512,18 @@ I used Claude Code as the main implementation tool, working from a written plan.
 - **"Years of experience"** is extracted as stated; overlapping roles and career gaps are not reconciled.
 - **The demo mode's rule-based answers and verdicts are crude** by design. It exists to exercise the product without a model, not to imitate one.
 - **No conversation editing**, and two tabs on one workspace do not sync live.
-- **Idle workspaces are not purged automatically.** "Delete my data" removes everything on request; the embedding cache keeps hashes and vectors only.
 
 ---
 
 ## 12. What I would do differently with more time
 
-> **Note to self before submitting:** adjust this list to my own priorities.
+In the order I would do them:
 
-- **A larger, harder evaluation set, and tuning from it**: longer and messier real-world documents, more adversarial cases, then effort level, Opus versus Sonnet for answers, whether reranking earns its latency, the similarity floor.
-- **A vision fallback for hard PDFs**, since layout is the biggest quality risk on real resumes.
-- **A side-by-side comparison view** across postings, and an interview-prep mode with practice questions and feedback.
-- **Resume suggestions per posting**: honest rewording of existing experience against a specific role.
-- **OpenTelemetry tracing** once the worker is a separate service.
-- **Authentication and a retention policy**, the two things I would not ship to real users without.
-- **Import a posting from a URL**, with care around scraping terms.
+1. **A harder evaluation set, before any more tuning.** Eighteen questions over short synthetic documents found one real bug, which is one more than I would have found without it. Real resumes are longer and messier. I would collect those, add more adversarial questions, and only then decide the open questions I currently answer by judgement: whether Sonnet is good enough for answers, whether reranking earns its latency, and where the similarity floor should sit.
+2. **Login and real tenancy.** The unguessable link is the weakest part of the design. Retention is now automatic, but access control is not there at all.
+3. **A vision fallback for hard PDFs.** Two-column resumes are common and text extraction reads them in the wrong order. Sending the page image to the model when extraction looks scrambled is the fix I would try first.
+4. **Move file parsing and ingestion into a separate, memory-limited worker.** Today a hostile file is parsed inside the API process, and ingestion is the first thing to slow down under load.
+5. **Shared rate limiting.** The counters are per process, so the limits only hold with one API instance.
+6. **Product features I cut:** a side-by-side view across postings, resume wording suggestions for a specific posting (honest rewording, never invented experience), and importing a posting from a URL.
+
+One thing I would do differently from the start: build the evaluation in the first milestone, not near the end. The retrieval bug it found had been there since the balancing rule was written.

@@ -46,7 +46,9 @@ export class WorkspacesService {
       where: { workspaceId: id, storageKey: { not: null } },
       select: { storageKey: true },
     });
-    await this.prisma.workspace.delete({ where: { id } });
+    // Files first: if one cannot be removed the request fails and can be
+    // repeated, instead of reporting "deleted" with a file still on disk.
     await Promise.all(files.map((f) => this.storage.delete(f.storageKey as string)));
+    await this.prisma.workspace.delete({ where: { id } });
   }
 }

@@ -110,6 +110,11 @@ export class ChatService {
       );
     }
 
+    // Asking a question counts as use, for the idle-workspace retention rule.
+    await this.prisma.workspace.updateMany({
+      where: { id: workspaceId },
+      data: { lastActiveAt: new Date() },
+    });
     const release = await this.acquireLease(conversationId);
     return { workspaceId, conversationId, question, documents, release };
   }

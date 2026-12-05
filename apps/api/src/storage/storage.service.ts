@@ -1,6 +1,6 @@
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ENV, type Env } from '../config/config.module';
 
 /**
@@ -10,6 +10,7 @@ import { ENV, type Env } from '../config/config.module';
  */
 @Injectable()
 export class StorageService {
+  private readonly logger = new Logger(StorageService.name);
   private readonly root: string;
 
   constructor(@Inject(ENV) env: Env) {
@@ -27,6 +28,29 @@ export class StorageService {
 
   async delete(key: string): Promise<void> {
     await rm(this.path(key), { force: true });
+  }
+
+  /**
+   * For cleanup after the database has already committed: a file that cannot
+   * be removed now must not fail the request. The maintenance sweep removes
+   * any file no document points at.
+   */
+  async deleteQuietly(keys: string[]): Promise<void> {
+    const results = await Promise.allSettled(keys.map((k) => this.delete(k)));
+    const failed = results.filter((r) => r.status === 'rejected').length;
+    if (failed) this.logger.warn({ failed }, 'files left for the maintenance sweep');
+  }
+
+  /** Every stored file with its last-modified time. */
+  async list(): Promise<{ key: string; modifiedAt: Date }[]> {
+    const names = await readdir(this.root).catch(() => [] as string[]);
+    const out: { key: string; modifiedAt: Date }[] = [];
+    for (const key of names) {
+      if (!/^[A-Za-z0-9-]+$/.test(key)) continue; // not one of ours
+      const info = await stat(join(this.root, key)).catch(() => null);
+      if (info?.isFile()) out.push({ key, modifiedAt: info.mtime });
+    }
+    return out;
   }
 
   private path(key: string): string {
