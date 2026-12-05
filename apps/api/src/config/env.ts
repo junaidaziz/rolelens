@@ -48,6 +48,10 @@ const schema = z
     RATE_LIMIT_PER_MIN: int(240),
     RATE_LIMIT_CHAT_PER_MIN: int(20),
     RATE_LIMIT_UPLOAD_PER_MIN: int(30),
+    /** Proxies in front of the API. Needed for per-IP limits behind a load balancer. */
+    TRUST_PROXY_HOPS: int(0),
+    /** When set, GET /metrics requires `Authorization: Bearer <token>`. */
+    METRICS_TOKEN: z.string().min(16).optional(),
   })
   .superRefine((env, ctx) => {
     if (env.LLM_PROVIDER === 'anthropic' && !env.ANTHROPIC_API_KEY) {

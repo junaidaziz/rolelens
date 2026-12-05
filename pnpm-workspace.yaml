@@ -10,3 +10,9 @@ allowBuilds:
   sharp: true
   unrs-resolver: true
   esbuild: true
+# Patched versions of transitive dependencies flagged by `pnpm audit`.
+# All three come from build tooling (Prisma CLI, ESLint), not the request path.
+overrides:
+  'deepmerge-ts@<8.0.0': '^8.0.0'
+  'effect@<3.22.1': '^3.22.1'
+  'minimatch@>=11.0.6 <11.0.10': '^11.0.10'

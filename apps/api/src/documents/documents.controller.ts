@@ -72,6 +72,7 @@ export class DocumentsController {
   }
 
   @Post('samples')
+  @Throttle({ default: { limit: () => rateLimits.upload, ttl: 60_000 } })
   @HttpCode(202)
   async samples(@Param('wid') wid: string): Promise<DocumentDto[]> {
     await this.workspaces.assertExists(wid);
@@ -91,6 +92,7 @@ export class DocumentsController {
   }
 
   @Post(':id/retry')
+  @Throttle({ default: { limit: () => rateLimits.upload, ttl: 60_000 } })
   @HttpCode(202)
   async retry(@Param('wid') wid: string, @Param('id') id: string): Promise<DocumentDto> {
     await this.workspaces.assertExists(wid);

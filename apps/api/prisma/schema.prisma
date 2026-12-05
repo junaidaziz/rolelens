@@ -157,6 +157,8 @@ model Conversation {
   summary           String?
   /// Number of messages the summary already covers
   summarizedThrough Int      @default(0) @map("summarized_through")
+  /// Lease held while an answer is being written; null or past means free
+  generatingUntil   DateTime? @map("generating_until") @db.Timestamptz
   createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz
 
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)

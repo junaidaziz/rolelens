@@ -53,14 +53,16 @@ export interface PreparedChat {
   conversationId: string;
   question: string;
   documents: Document[];
-  release: () => void;
+  /** Safe to call more than once. */
+  release: () => Promise<void>;
 }
+
+/** Longer than any answer takes; short enough that a crashed instance does not block a conversation for long. */
+export const GENERATION_LEASE_MS = 5 * 60_000;
 
 @Injectable()
 export class ChatService {
   private readonly logger = new Logger(ChatService.name);
-  /** Conversations with an answer in flight. Single-instance only; see README. */
-  private readonly inFlight = new Set<string>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -108,19 +110,45 @@ export class ChatService {
       );
     }
 
-    if (this.inFlight.has(conversationId)) {
+    const release = await this.acquireLease(conversationId);
+    return { workspaceId, conversationId, question, documents, release };
+  }
+
+  /**
+   * One answer at a time per conversation. The lease lives in Postgres, so it
+   * holds when several API instances serve the same conversation, and it
+   * expires by itself if the instance holding it dies. The single UPDATE is
+   * the atomic check-and-set.
+   */
+  private async acquireLease(conversationId: string): Promise<() => Promise<void>> {
+    const now = new Date();
+    const until = new Date(now.getTime() + GENERATION_LEASE_MS);
+    const taken = await this.prisma.conversation.updateMany({
+      where: {
+        id: conversationId,
+        OR: [{ generatingUntil: null }, { generatingUntil: { lt: now } }],
+      },
+      data: { generatingUntil: until },
+    });
+    if (taken.count === 0) {
       throw new AppError(
         'CONFLICT',
         'An answer is already being written. Wait for it to finish or stop it first.',
       );
     }
-    this.inFlight.add(conversationId);
-    return {
-      workspaceId,
-      conversationId,
-      question,
-      documents,
-      release: () => this.inFlight.delete(conversationId),
+    let released = false;
+    return async () => {
+      if (released) return;
+      released = true;
+      try {
+        // Only clear our own lease, never one taken after ours expired.
+        await this.prisma.conversation.updateMany({
+          where: { id: conversationId, generatingUntil: until },
+          data: { generatingUntil: null },
+        });
+      } catch (err) {
+        this.logger.warn({ err, conversationId }, 'could not release the answer lease');
+      }
     };
   }
 
@@ -303,7 +331,7 @@ export class ChatService {
         status = 'error';
       }
     } finally {
-      prepared.release();
+      await prepared.release();
     }
 
     timings.total = Date.now() - startedAt;

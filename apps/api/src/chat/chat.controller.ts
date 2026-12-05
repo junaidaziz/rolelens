@@ -90,7 +90,7 @@ export class ChatController {
         send(event);
       }
     } finally {
-      prepared.release();
+      await prepared.release();
       clearInterval(heartbeat);
       if (!res.writableEnded) res.end();
     }

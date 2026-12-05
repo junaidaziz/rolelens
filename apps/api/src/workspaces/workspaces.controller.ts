@@ -1,5 +1,7 @@
 import { Controller, Delete, Get, HttpCode, Param, Post } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import type { WorkspaceDto } from '@rolelens/shared';
+import { rateLimits } from '../common/rate-limits';
 import { DocumentsService } from '../documents/documents.service';
 import { WorkspacesService } from './workspaces.service';
 
@@ -11,6 +13,7 @@ export class WorkspacesController {
   ) {}
 
   @Post()
+  @Throttle({ default: { limit: () => rateLimits.upload, ttl: 60_000 } })
   async create(): Promise<WorkspaceDto> {
     const { id, conversationId } = await this.workspaces.create();
     return { id, documents: [], conversation_id: conversationId };

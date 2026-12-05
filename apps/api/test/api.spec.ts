@@ -490,6 +490,31 @@ describe('chat API', () => {
     expect((await first).events.at(-1)).toMatchObject({ type: 'done', status: 'complete' });
   });
 
+  it('A-18b holds the one-answer rule across API instances and frees it when done', async () => {
+    // Another instance is writing an answer: the lease is in the database, not in memory.
+    await ctx.prisma.conversation.update({
+      where: { id: ws.conversationId },
+      data: { generatingUntil: new Date(Date.now() + 60_000) },
+    });
+    const blocked = await ask(ctx, ws.id, ws.conversationId, 'Blocked question');
+    expect(blocked.status).toBe(409);
+
+    // That instance died without releasing: once the lease expires we take over.
+    await ctx.prisma.conversation.update({
+      where: { id: ws.conversationId },
+      data: { generatingUntil: new Date(Date.now() - 1_000) },
+    });
+    const taken = await ask(ctx, ws.id, ws.conversationId, 'Question after a crash');
+    expect(taken.status).toBe(200);
+
+    // A finished answer releases the lease, so the next question goes through.
+    const after = await ctx.prisma.conversation.findUniqueOrThrow({
+      where: { id: ws.conversationId },
+    });
+    expect(after.generatingUntil).toBeNull();
+    expect((await ask(ctx, ws.id, ws.conversationId, 'Next question')).status).toBe(200);
+  });
+
   it('summarises older turns once the history no longer fits, and reuses the summary', async () => {
     for (let i = 0; i < 8; i++)
       await ask(ctx, ws.id, ws.conversationId, `Question number ${i} about Job #1?`);
@@ -547,6 +572,24 @@ describe('chat API', () => {
 });
 
 describe('rate limiting', () => {
+  it('A-19b limits the routes that trigger paid model work', async () => {
+    const ctx = await createTestApp({ RATE_LIMIT_UPLOAD_PER_MIN: '1' });
+    try {
+      const ws = await request(ctx.http).post('/api/v1/workspaces').expect(201);
+      // Creating workspaces shares the write limit, so one more is refused.
+      await request(ctx.http).post('/api/v1/workspaces').expect(429);
+      await request(ctx.http)
+        .post(`/api/v1/workspaces/${ws.body.id}/documents/samples`)
+        .expect(202);
+      const res = await request(ctx.http)
+        .post(`/api/v1/workspaces/${ws.body.id}/documents/samples`)
+        .expect(429);
+      expect(res.body.error.code).toBe('RATE_LIMITED');
+    } finally {
+      await ctx.close();
+    }
+  });
+
   it('A-19 returns 429 with Retry-After once the chat limit is exceeded', async () => {
     const ctx = await createTestApp({ RATE_LIMIT_CHAT_PER_MIN: '2' });
     try {
