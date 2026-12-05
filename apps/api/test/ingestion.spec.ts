@@ -293,6 +293,10 @@ describe('job queue', () => {
       });
     const claimed = await Promise.all(Array.from({ length: 12 }, () => ctx.queue.claim()));
     const ids = claimed.filter(Boolean).map((j) => j?.id);
+    // The guarantee is "never twice", not "all at once": a claim that loses a
+    // race for a row comes back empty, and the job is picked up on the next poll.
+    expect(new Set(ids).size).toBe(ids.length);
+    for (let job = await ctx.queue.claim(); job; job = await ctx.queue.claim()) ids.push(job.id);
     expect(ids).toHaveLength(6);
     expect(new Set(ids).size).toBe(6);
   });
