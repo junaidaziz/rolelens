@@ -44,7 +44,11 @@ describe('retrieval evaluation', () => {
         const embeddings = ctx.app.get<EmbeddingGateway>(EMBEDDING_GATEWAY);
         const retrieval = ctx.app.get(RetrievalService);
         model = embeddings.model;
-        const ws = await ingest(ctx, Object.keys(dataset.documents));
+        const ws = await ingest(
+          ctx,
+          // The injected posting is only for the answer evaluation's guardrail case.
+          Object.keys(dataset.documents).filter((k) => k !== 'injected'),
+        );
         const order = Object.keys(dataset.documents);
         // One batched request warms the cache for every question. Search
         // embeddings fail fast on a rate limit (a person is normally

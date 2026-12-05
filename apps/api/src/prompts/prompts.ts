@@ -10,7 +10,7 @@ export const PROMPT_VERSIONS = {
   chat: 'chat.system.v1',
   structure_resume: 'structure-resume.v1',
   structure_job: 'structure-job.v1',
-  query_analysis: 'query-analysis.v1',
+  query_analysis: 'query-analysis.v2',
   fit_verdicts: 'fit-verdicts.v1',
   summary: 'summary.v1',
 } as const;

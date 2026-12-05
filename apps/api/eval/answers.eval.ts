@@ -40,7 +40,7 @@ describe.skipIf(env.LLM_PROVIDER !== 'anthropic')('answer evaluation', () => {
     const ctx = await createEvalApp();
     try {
       const llm = ctx.app.get<LlmGateway>(LLM_GATEWAY);
-      const ws = await ingest(ctx, ['resume', 'strong', 'partial', 'poor']);
+      const ws = await ingest(ctx, ['resume', 'strong', 'partial', 'poor', 'injected']);
       // The judge sees the source documents themselves, not just what was
       // retrieved, so an answer is checked against the truth and not against
       // our own retrieval.

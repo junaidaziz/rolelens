@@ -13,6 +13,8 @@
     "lint": "eslint . && pnpm --filter @rolelens/web lint",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
+    "e2e": "pnpm --filter @rolelens/api build && pnpm --filter @rolelens/web e2e",
+    "verify": "pnpm --filter @rolelens/shared build && pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm e2e",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "db:up": "docker compose up -d db",

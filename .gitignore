@@ -17,7 +17,7 @@ apps/api/storage/
 .DS_Store
 
 # assignment brief (not part of the submission)
-Assignment - AI FDE.docx
+Assignment*.docx
 
 # test output
 playwright-report/
