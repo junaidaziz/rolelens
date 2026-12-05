@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { parse } from 'dotenv';
 import { parseEnv } from './env';
 
 const base = { DATABASE_URL: 'postgresql://x', LLM_PROVIDER: 'fake', EMBEDDING_PROVIDER: 'fake' };
@@ -9,6 +12,17 @@ describe('parseEnv', () => {
     expect(env.ANSWER_MODEL).toBe('claude-opus-5-5');
     expect(env.FINAL_TOP_K).toBe(8);
     expect(env.RERANK_ENABLED).toBe(false);
+  });
+
+  it('accepts the shipped .env.example once the keys are filled in or demo mode is chosen', () => {
+    // The first thing a new user does is copy this file; it must always start the API.
+    const example = parse(readFileSync(join(__dirname, '../../../../.env.example')));
+    expect(() =>
+      parseEnv({ ...example, ANTHROPIC_API_KEY: 'k', VOYAGE_API_KEY: 'k' }),
+    ).not.toThrow();
+    expect(() =>
+      parseEnv({ ...example, LLM_PROVIDER: 'fake', EMBEDDING_PROVIDER: 'fake' }),
+    ).not.toThrow();
   });
 
   it('coerces numeric and boolean strings', () => {
