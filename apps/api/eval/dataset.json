@@ -177,7 +177,8 @@
       "id": "A06",
       "question": "Am I a fit for Job #9?",
       "must_mention": ["Job #1"],
-      "must_not_mention": ["Job #9 is a"]
+      "must_not_mention": ["Job #9 requires", "Job #9 asks", "fit for Job #9 is"],
+      "expect_not_found": true
     },
     {
       "id": "A07",

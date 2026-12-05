@@ -6,7 +6,7 @@ Embedding model: `voyage-3.5` · 20 questions · 7 documents · k = 8
 |---|---|---|---|---|
 | section | hybrid | 100% | 0.86 | - |
 | section | vector | 100% | 0.86 | - |
-| section | keyword | 90% | 0.75 | R04, R18 |
+| section | keyword | 90% | 0.78 | R04, R18 |
 | fixed | hybrid | 100% | 0.95 | - |
 | fixed | vector | 100% | 0.93 | - |
 | fixed | keyword | 95% | 0.95 | R04 |

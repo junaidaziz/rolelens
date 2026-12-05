@@ -1,3 +1,5 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { z } from 'zod';
 import { OUT_OF_SCOPE_REPLY } from '../src/chat/chat.service';
 import { loadEnv } from '../src/config/env';
@@ -15,13 +17,15 @@ const JudgeSchema = z.object({
 
 const JUDGE_SYSTEM = `You grade answers from a career assistant that must only state facts found in the user's documents.
 
-You are given the passages the assistant was shown, the assistant's workspace summary, and its answer.
-- "faithful": false if the answer states any fact about the resume or a job posting that is not supported by the passages or the summary. Advice, suggestions and interview questions are not factual claims and never make an answer unfaithful.
+You are given the full text of the user's documents, the workspace's own requirement analysis (verdicts and fit scores, computed before the answer), and the assistant's answer.
+- "faithful": false if the answer states a fact about the resume or a job posting that the documents do not support, or reports a verdict or score that differs from the analysis.
+- These never make an answer unfaithful: advice, suggestions, interview questions, reasonable inferences that are clearly worded as inferences, and saying that something is absent from a document when it is absent.
 - "unsupported_claims": quote each unsupported factual claim. Empty when faithful.
 - "says_not_found": true if the answer tells the user the documents do not contain what they asked for.
 Judge strictly and only from what you are given.`;
 
 const env = loadEnv();
+const PACE_MS = Number(process.env.EVAL_PACE_MS ?? 21_000);
 
 /**
  * Answer quality against real models. Costs money, so it only runs when a
@@ -37,7 +41,28 @@ describe.skipIf(env.LLM_PROVIDER !== 'anthropic')('answer evaluation', () => {
     try {
       const llm = ctx.app.get<LlmGateway>(LLM_GATEWAY);
       const ws = await ingest(ctx, ['resume', 'strong', 'partial', 'poor']);
+      // The judge sees the source documents themselves, not just what was
+      // retrieved, so an answer is checked against the truth and not against
+      // our own retrieval.
+      const docs = await ctx.prisma.document.findMany({
+        where: { workspaceId: ws.id },
+        orderBy: [{ kind: 'asc' }, { ordinal: 'asc' }],
+      });
+      const fits = await ctx.prisma.fitReport.findMany({ where: { workspaceId: ws.id } });
+      const groundTruth = [
+        ...docs.map((d) => `<document label="${d.label}">\n${d.rawText ?? ''}\n</document>`),
+        '<analysis>',
+        ...fits.map((f) => {
+          const label = docs.find((d) => d.id === f.jobDocumentId)?.label ?? 'Job';
+          const reqs = (f.requirements as { text: string; importance: string; verdict: string }[])
+            .map((r) => `- [${r.importance}] ${r.text}: ${r.verdict}`)
+            .join('\n');
+          return `${label}: fit score ${f.score ?? 'n/a'}/100, must-have coverage ${f.mustHaveCoverage ?? 'n/a'}%\n${reqs}`;
+        }),
+        '</analysis>',
+      ].join('\n');
       const lines: string[] = [];
+      const transcript: { id: string; question: string; answer: string; problems: string[] }[] = [];
       const totals = { pass: 0, faithful: 0, judged: 0, cost: 0, latency: 0 };
 
       for (const c of dataset.answers) {
@@ -65,18 +90,11 @@ describe.skipIf(env.LLM_PROVIDER !== 'anthropic')('answer evaluation', () => {
 
         let faithful = '-';
         if (!c.expect_out_of_scope && trace && !failure) {
-          const used = (trace.retrieved as { chunk_id: string; used: boolean }[])
-            .filter((r) => r.used)
-            .map((r) => r.chunk_id);
-          const passages = await ctx.prisma.chunk.findMany({
-            where: { id: { in: used } },
-            select: { content: true },
-          });
           const { data } = await llm.generateObject({
             purpose: 'eval_judge',
             model: env.ANSWER_MODEL,
             system: JUDGE_SYSTEM,
-            prompt: `<passages>\n${passages.map((p) => p.content).join('\n---\n')}\n</passages>\n\n<question>\n${c.question}\n</question>\n\n<answer>\n${answer}\n</answer>`,
+            prompt: `${groundTruth}\n\n<question>\n${c.question}\n</question>\n\n<answer>\n${answer}\n</answer>`,
             schema: JudgeSchema,
             input: {},
             effort: 'medium',
@@ -88,6 +106,7 @@ describe.skipIf(env.LLM_PROVIDER !== 'anthropic')('answer evaluation', () => {
           if (c.expect_not_found && !data.says_not_found) problems.push('did not say "not found"');
         }
 
+        transcript.push({ id: c.id, question: c.question, answer, problems });
         if (problems.length === 0) totals.pass += 1;
         totals.cost += trace?.costUsd ?? 0;
         totals.latency += (trace?.timingsMs as { total?: number } | undefined)?.total ?? 0;
@@ -96,8 +115,17 @@ describe.skipIf(env.LLM_PROVIDER !== 'anthropic')('answer evaluation', () => {
         );
         // A fresh conversation per question keeps cases independent.
         await ctx.prisma.message.deleteMany({ where: { conversationId: ws.conversationId } });
+        // Each question embeds its search queries. On a rate-limited embedding
+        // key, going faster makes retrieval fail and scores the limit, not the answers.
+        await new Promise((r) => setTimeout(r, PACE_MS));
       }
 
+      mkdirSync(join(__dirname, 'results'), { recursive: true });
+      // Full answers, for reading the failures. Git-ignored with the rest of eval/results.
+      writeFileSync(
+        join(__dirname, 'results', 'answers-transcript.json'),
+        JSON.stringify(transcript, null, 2),
+      );
       const n = dataset.answers.length;
       writeReport(
         'answers',

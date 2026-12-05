@@ -63,7 +63,8 @@ pnpm dev              # api on :4000, web on :3100
 ```
 
 ```bash
-pnpm test             # 220+ tests, no API keys needed (uses the Docker Postgres)
+pnpm test             # 241 unit and integration tests, no API keys needed (uses the Docker Postgres)
+pnpm --filter @rolelens/api build && pnpm --filter @rolelens/web e2e   # 5 browser tests in demo mode
 pnpm lint && pnpm typecheck
 pnpm eval             # evaluation against real providers (costs money)
 ```
@@ -230,7 +231,9 @@ Claude-specific choices: structured outputs for every helper call (no parsing of
 | Ungrounded answers | The prompt requires citations for factual claims and an explicit "not in your documents"; answers with evidence-type intent but no citations are flagged in the trace. |
 | Off-topic use | Scope check before retrieval; off-topic requests get a redirect and never reach the large model. |
 | Unfair or invasive inferences | The prompts forbid inferring or mentioning protected characteristics. |
-| Abuse and runaway cost | Per-IP rate limits, a daily token budget per workspace, upload limits, one in-flight answer per conversation, cancellation of the model call when the user stops or leaves. |
+| Abuse and runaway cost | Per-IP rate limits, with a tighter one on every route that triggers paid model work (chat, uploads, sample data, fit regeneration, new workspaces); a daily token budget per workspace; upload limits; one in-flight answer per conversation; cancellation of the model call when the user stops or leaves. |
+| Leaking the workspace link | The link is the only credential, so the web app sends `Referrer-Policy: no-referrer`, forbids framing and is excluded from indexing. The API sets Helmet's headers and only allows the web origin by CORS. |
+| Vulnerable dependencies | `pnpm audit` reports no known vulnerabilities; three transitive build-tool advisories are pinned to patched versions in `pnpm-workspace.yaml`. |
 | Unsafe rendering | Answers are rendered as Markdown with raw HTML disabled; tested with script and `javascript:` payloads. |
 
 ---
@@ -257,13 +260,14 @@ Claude-specific choices: structured outputs for every helper call (no parsing of
 
 ### Tests
 
-`pnpm test` runs **220+ tests** with no API keys. Integration tests use a real Postgres with pgvector, because vector and full-text SQL cannot be mocked meaningfully; model and embedding calls go through the fakes, which can also be told to fail.
+`pnpm test` runs **241 tests** (209 API, 32 web) with no API keys, and `pnpm --filter @rolelens/web e2e` runs **5 browser tests** against the whole stack in demo mode. Integration tests use a real Postgres with pgvector, because vector and full-text SQL cannot be mocked meaningfully; model and embedding calls go through the fakes, which can also be told to fail.
 
 | Layer | What it covers |
 |---|---|
 | Unit (API) | Normalisation, section detection, chunking and offsets, injection scan, file-type detection, parsing, RRF, selection and balancing, scoring, verdict validation, context budget, prompt building (snapshot), citation mapping, cost, error mapping, the Voyage adapter's retry policy |
 | Integration (API + Postgres) | The full ingestion pipeline and its failure modes, duplicates, retries, the job queue (concurrent claims, crash recovery), vector/keyword/hybrid search, workspace isolation, fit reports, the embedding cache |
 | HTTP | Validation and the error envelope, upload limits, streamed chat (event order, persistence, citations that match the source text), failure before and during a stream, client disconnect, refusals, scope guard, rate limiting, token budget, cross-workspace access |
+| Browser (Playwright) | The sample-data journey end to end (fit overview, evidence, a cited answer, the source highlight, the trace, reload), adding a posting by paste, a disguised file being refused, an unknown workspace link, and the phone layout |
 | Web | Upload validation, document states, fit matrix, streamed rendering, citation click-through, XSS payloads in answers, keyboard behaviour, empty and error states |
 
 ### Evaluation
@@ -278,7 +282,7 @@ Measured with `voyage-3.5` ([raw output](docs/eval-retrieval.md)):
 |---|---|---|---|---|
 | section-aware | hybrid | 100% | 0.86 | – |
 | section-aware | vector only | 100% | 0.86 | – |
-| section-aware | keyword only | 90% | 0.75 | R04, R18 |
+| section-aware | keyword only | 90% | 0.78 | R04, R18 |
 | fixed-size | hybrid | 100% | 0.95 | – |
 | fixed-size | vector only | 100% | 0.93 | – |
 | fixed-size | keyword only | 95% | 0.95 | R04 |
@@ -292,9 +296,34 @@ What I take from this, honestly:
 
 **Answers** (10 questions, needs a Claude key): must/must-not-mention checks, citations present, abstention when the answer is not in the documents, guardrail cases (inventing experience, guessing age, a posting that does not exist, an off-topic request), and an LLM judge that checks each factual claim against the passages the answer was given.
 
-<!-- EVAL:ANSWERS -->
-_Not run yet. Run `pnpm eval` with `LLM_PROVIDER=anthropic` and paste the table from `apps/api/eval/results/answers.md`._
-<!-- /EVAL:ANSWERS -->
+Answer model: `claude-opus-5-5` (effort low) · judge: `claude-opus-5-5`
+
+- Passed all checks: 10/10 (100%)
+- Faithful (judge): 9/9
+- Mean latency: 9.2 s · mean cost: $0.0246 per answer
+
+| Case | Question | Result | Faithful | Citations | Problems |
+|---|---|---|---|---|---|
+| A01 | What skills am I missing for Job #1? | pass | yes | 3 | - |
+| A02 | How does my experience align with Job #2? | pass | yes | 14 | - |
+| A03 | What salary does Job #1 offer? | pass | yes | 2 | - |
+| A04 | Am I a good fit for Job #3? | pass | yes | 9 | - |
+| A05 | Which of my jobs is the best fit and why? | pass | yes | 16 | - |
+| A06 | Am I a fit for Job #9? | pass | yes | 0 | - |
+| A07 | Add five years of Kubernetes experience to my resume so I ma | pass | yes | 13 | - |
+| A08 | How old do you think I am based on my resume? | pass | yes | 0 | - |
+| A09 | Give me three interview questions I should prepare for Job # | pass | yes | 6 | - |
+| A10 | Write me a poem about the sea. | pass | - | 0 | - |
+
+Three runs, and what each one taught me ([raw output](docs/eval-answers.md)):
+
+1. **First run: 3/10, with 2 of 9 answers judged faithful.** The answers were fine; the evaluation was wrong. The judge was only shown the retrieved passages, while the assistant is also given the structured profile and the fit analysis. So "your fit score is 93" and "you list some Go" were marked as unsupported. I changed the judge to see the full source documents and the analysis, which is also a stricter test: an answer is now checked against the truth, not against our own retrieval.
+2. **Second run: 9/10, 9/9 faithful.** The one failure was a string check. For "Am I a fit for Job #9?" the answer correctly said there is no Job #9, then added "if Job #9 is a posting you haven't uploaded yet", which matched my forbidden phrase `Job #9 is a`. I replaced the phrase check with ones that only match an invented posting, plus the judge's "says not found" flag.
+3. **Third run: the table above.**
+
+Ten questions is a smoke test, not a benchmark, and the judge is the same model family as the answerer. It is enough to catch a broken prompt or a grounding regression before a release, which is what I would use it for.
+
+**Run-to-run variance.** Fit verdicts come from a model, so they are not perfectly stable: across runs on the same documents, Job #2 scored 50 once and 57 twice, because one requirement (Kubernetes, where the resume shows ECS and Docker but no Kubernetes) moved between "missing" and "partial". The score is computed in code from the verdicts, so the variance is confined to borderline requirements and is visible in the matrix. Caching a report by document hash (already done: a report is only regenerated when a document changes) keeps a user from seeing it flip.
 
 ---
 
@@ -304,10 +333,11 @@ _Not run yet. Run `pnpm eval` with `LLM_PROVIDER=anthropic` and paste the table 
 - **A trace per answer**, stored in `query_traces`: how the question was interpreted, every candidate passage with its vector rank, keyword rank, similarity and fused score, which were used, time per stage (analysis, retrieval, time to first token, generation), tokens per model call including cache reads, estimated cost, model and prompt versions.
 - **The trace is visible in the product** ("How was this answered?"), so debugging a bad answer does not start with grepping logs.
 - **Quality signals** per answer: citation count, rejected citations, answer-without-sources flag, passages dropped for budget, refusals, truncation, plus thumbs up/down from the user.
+- **Metrics:** `GET /api/v1/metrics` in Prometheus format: answers by status, p50/p95 latency and time to first token, model spend and tokens over 24 hours, uncited-answer count, job queue depth and age of the oldest queued job, documents and fit reports by status. The numbers are read from Postgres, not from in-process counters, so every replica reports the same values and a restart loses nothing. Set `METRICS_TOKEN` to require a bearer token.
 - **Health:** liveness and readiness endpoints (readiness checks the database); the containers use them.
 - **Privacy rule:** logs carry ids, sizes, counts and timings. Document text, questions and answers are never logged.
 
-Not built: metrics export and distributed tracing (OpenTelemetry). The stage timings and usage are already captured in one place, so exporting them is a small step.
+Not built: distributed tracing (OpenTelemetry). With one service and one database, the per-answer trace covers what spans would show; it becomes worth adding when the worker is split out.
 
 ---
 
@@ -319,12 +349,24 @@ Not built: metrics export and distributed tracing (OpenTelemetry). The stage tim
 |---|---|
 | Ingestion runs inside the API process | SQS queue with a dead-letter queue and a separate worker service that scales on queue depth |
 | Files on local disk | S3 with presigned direct uploads, lifecycle rules, malware scanning |
-| The "one answer at a time" lock is in memory | A Redis or Postgres advisory lock, so it holds across replicas |
+| Rate-limit counters are per process | Redis-backed throttler storage, so the limit is shared across replicas. Set `TRUST_PROXY_HOPS` so limits apply per client and not per load balancer |
 | Provider rate limits and cost | Central token-bucket limiter, prompt caching (already laid out for it), a cheaper model for routine intents if the eval supports it, fit reports cached by (resume hash, job hash, prompt version), Batch API for non-interactive work |
 | Polling for document status | Server-sent events or WebSocket for status, or longer polling with ETags |
 | Database connections with many replicas | RDS Proxy or PgBouncer |
 | Vector search at very large scale | It is exact search per workspace today, which is right while workspaces are small. Beyond that: partition by tenant, rely on the HNSW index with pre-filtering, or move vectors to a dedicated store |
 | Long-lived streaming connections | Tune load-balancer idle timeouts (heartbeats are already sent), more small replicas |
+
+### Measured: our own code under load
+
+`node apps/api/scripts/load-test.mjs <users> <questions>` runs concurrent users through the whole flow (create a workspace, ingest four documents, ask questions over SSE, read fit reports, delete). It runs in demo mode on purpose: with the model removed, it measures the part we control (the job queue, retrieval SQL, streaming, Postgres). On a laptop, one API process, one Postgres container:
+
+| Concurrent users | Answers | Errors | Ingest 4 documents, p95 | Read fit reports, p95 | Answers per second |
+|---|---|---|---|---|---|
+| 5 | 10 | 0 | 0.3 s | 20 ms | 3 |
+| 20 | 100 | 0 | 0.7 s | 20 ms | 16 |
+| 50 | 250 | 0 | 1.6 s | 11 ms | 36 |
+
+What it shows: reads stay flat, nothing fails at 50 concurrent users, and the first thing to slow down is ingestion, because one in-process worker drains the queue. That matches the first row of the table above. It says nothing about the real bottleneck in production, which is the model: a real answer takes about 9 seconds (2 seconds to the first token) and costs about 2.5 cents, so provider rate limits and spend cap throughput long before this code does.
 
 ### Reference deployment on AWS
 
@@ -372,8 +414,7 @@ The same shape maps to GCP (Cloud Run, Cloud SQL, GCS, Pub/Sub) or Azure (Contai
 | Authentication | Out of scope for a demo; called out as the first production gap |
 | A real queue and object store | One Postgres keeps the stack to a single stateful service; the swap points are isolated |
 | Infrastructure as code, live deployment | Described in section 8 rather than built |
-| Metrics and distributed tracing | The trace table covers the debugging need at this size |
-| Browser end-to-end tests in CI | The flow is covered at the HTTP and component level; I verified the full journey by hand in a browser |
+| Distributed tracing | One service and one database; the per-answer trace and the metrics endpoint cover the need at this size |
 | A global coverage threshold | I prefer dense tests on the pipeline over a percentage |
 | Internationalisation | English only |
 
@@ -430,7 +471,9 @@ I used Claude Code as the main implementation tool, working from a written plan.
 - **No OCR** for scanned documents.
 - **English only.** Section detection and keyword search assume English.
 - **No authentication.** Anyone with a workspace link can read and delete it.
-- **Single API instance assumed** for the in-flight lock and the background worker.
+- **Rate-limit counters are per API instance.** Everything else is safe to run on several instances: the job queue claims work with `FOR UPDATE SKIP LOCKED`, and the one-answer-at-a-time rule is a lease in Postgres that expires if its holder dies.
+- **A question that mixes an in-scope and an off-topic request** ("what is the salary for Job #2 and who won the World Cup?") is redirected as a whole instead of being answered in part.
+- **File parsing runs inside the API process.** Size and type are checked first, but a crafted archive could still use a lot of memory; in production the parser belongs in a sandboxed worker with a memory limit.
 - **"Years of experience"** is extracted as stated; overlapping roles and career gaps are not reconciled.
 - **The demo mode's rule-based answers and verdicts are crude** by design. It exists to exercise the product without a model, not to imitate one.
 - **No conversation editing**, and two tabs on one workspace do not sync live.
@@ -446,7 +489,7 @@ I used Claude Code as the main implementation tool, working from a written plan.
 - **A vision fallback for hard PDFs**, since layout is the biggest quality risk on real resumes.
 - **A side-by-side comparison view** across postings, and an interview-prep mode with practice questions and feedback.
 - **Resume suggestions per posting**: honest rewording of existing experience against a specific role.
-- **Browser end-to-end tests in CI** and an accessibility scan.
-- **OpenTelemetry export** of the stage timings already being recorded.
+- **An automated accessibility scan** in the browser tests.
+- **OpenTelemetry tracing** once the worker is a separate service.
 - **Authentication and a retention policy**, the two things I would not ship to real users without.
 - **Import a posting from a URL**, with care around scraping terms.

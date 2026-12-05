@@ -22,6 +22,6 @@ Assignment - AI FDE.docx
 # test output
 playwright-report/
 test-results/
-eval/results/
+apps/api/eval/results/
 .playwright-mcp/
 TODO-BEFORE-SUBMIT.md

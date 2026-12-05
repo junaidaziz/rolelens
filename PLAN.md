@@ -8,15 +8,16 @@
 >
 > | Planned | What happened |
 > |---|---|
-> | OpenTelemetry spans | Not built. Stage timings, usage and cost are recorded per answer in `query_traces` and shown in the trace drawer. |
+> | OpenTelemetry spans | Not built. Stage timings, usage and cost are recorded per answer in `query_traces`, shown in the trace drawer, and aggregated at `GET /api/v1/metrics` in Prometheus format. |
 > | Testcontainers for Postgres | Tests use the Postgres from `docker compose` (a separate `_test` database); CI uses a service container. |
-> | Playwright end-to-end tests | Not built. The journey is covered at HTTP and component level and was verified by hand in a browser. |
+> | Playwright end-to-end tests | Built: five browser tests in demo mode (`apps/web/e2e`), run in CI. |
 > | Swagger / OpenAPI page | Not built. The contract is in section 11 and enforced by Zod schemas shared with the web app. |
 > | Job comparison view, interview-prep mode | Not built as separate views; both work through chat. |
 > | Fixtures in `fixtures/`, eval in `eval/` | Both live under `apps/api/` so the API image and tests can read them. |
 > | A second resume is rejected | A new resume replaces the old one and regenerates the reports. |
 > | Server-side refusal fallbacks | Not enabled; a refusal is handled as a neutral message. |
-> | Not in the plan | Embedding cache, rate-limit-aware retries, pinned requirement sections, a `/meta` endpoint and demo-mode badge. |
+> | In-memory lock for one answer per conversation | Replaced by a lease in Postgres, so it holds across API instances and expires if its holder dies. |
+> | Not in the plan | A load-test script, a metrics endpoint, Embedding cache, rate-limit-aware retries, pinned requirement sections, a `/meta` endpoint and demo-mode badge. |
 
 ---
 
