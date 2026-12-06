@@ -59,7 +59,7 @@ export function FitOverview({
                 ) : r.status === 'failed' ? (
                   <p className="mt-1 text-sm text-missing">The analysis failed. Open to retry.</p>
                 ) : (
-                  <p className="mt-1 text-sm text-muted">Comparing with your resume…</p>
+                  <p className="mt-1 text-sm text-muted">Comparing with your resume...</p>
                 )}
               </div>
               <ArrowRight
@@ -127,7 +127,7 @@ export function JobDetail({ wid, report, hasResume, onBack, onOpenEvidence, onAs
   if (!report || report.status === 'pending' || report.status === 'stale') {
     return (
       <div className="flex flex-col gap-4">
-        <Spinner label="Comparing this posting with your resume…" />
+        <Spinner label="Comparing this posting with your resume..." />
         <Skeleton className="h-24" />
         <Skeleton className="h-40" />
       </div>
@@ -149,7 +149,7 @@ export function JobDetail({ wid, report, hasResume, onBack, onOpenEvidence, onAs
         onClick={onBack}
         className="self-start text-sm text-muted hover:text-ink"
       >
-        ← All postings
+        Back to all postings
       </button>
       <header className="flex items-center gap-5">
         <ScoreRing score={report.score} size={96} />

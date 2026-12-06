@@ -258,7 +258,7 @@ export function TraceDrawer({
               <Term name="Citations">{String(t.signals.citations ?? 0)}</Term>
               <Term name="Citations rejected">{String(t.signals.citations_dropped ?? 0)}</Term>
               <Term name="Answer without sources">
-                {t.signals.uncited_answer ? 'yes — verify it' : 'no'}
+                {t.signals.uncited_answer ? 'yes, verify it' : 'no'}
               </Term>
               <Term name="Passages cut for space">
                 {String(t.signals.chunks_dropped_for_budget ?? 0)}
@@ -288,9 +288,9 @@ function RetrievedRow({ row: r }: { row: RetrievedChunkTrace }) {
           {r.used ? (r.pinned ? 'used (pinned: requirements)' : 'used') : 'not used'}
         </span>
         <span className="ml-auto flex gap-3 tabular-nums text-muted">
-          <span title="Rank in vector (meaning) search">vec {r.vector_rank ?? '–'}</span>
-          <span title="Rank in keyword search">kw {r.keyword_rank ?? '–'}</span>
-          <span title="Cosine similarity">sim {r.similarity?.toFixed(2) ?? '–'}</span>
+          <span title="Rank in vector (meaning) search">vec {r.vector_rank ?? '-'}</span>
+          <span title="Rank in keyword search">kw {r.keyword_rank ?? '-'}</span>
+          <span title="Cosine similarity">sim {r.similarity?.toFixed(2) ?? '-'}</span>
           <span title="Fused score (reciprocal rank fusion)">rrf {r.rrf_score.toFixed(4)}</span>
         </span>
       </div>

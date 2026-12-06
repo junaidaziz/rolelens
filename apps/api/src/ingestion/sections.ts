@@ -15,7 +15,7 @@ export interface Section {
   lines: Line[];
 }
 
-export const BULLET = /^\s*([-*•·▪◦‣–]|\d{1,2}[.)])\s+/;
+export const BULLET = /^\s*([-*\u2022\u00b7\u25aa\u25e6\u2023\u2013]|\d{1,2}[.)])\s+/;
 
 // Order matters: the first match wins, so more specific entries come first
 // ("preferred qualifications" must not match plain "qualifications").
@@ -70,7 +70,7 @@ export function classifyHeading(line: string, next: string | undefined): string 
   if (words.length > 7) return null;
 
   const bare = text
-    .replace(/[:\-–—#*_]+$/g, '')
+    .replace(/[:\-\u2013\u2014#*_]+$/g, '')
     .replace(/^[#*_\s]+/, '')
     .trim()
     .toLowerCase();

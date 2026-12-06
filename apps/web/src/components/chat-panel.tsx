@@ -9,9 +9,9 @@ import { type ChatMessage, useChat } from '@/lib/use-chat';
 import { Button, Notice, Spinner, cx } from './ui';
 
 const STAGE_LABEL = {
-  analyzing: 'Understanding your question…',
-  retrieving: 'Searching your documents…',
-  generating: 'Writing the answer…',
+  analyzing: 'Understanding your question...',
+  retrieving: 'Searching your documents...',
+  generating: 'Writing the answer...',
 };
 
 interface Props {
@@ -115,13 +115,13 @@ export function ChatPanel({
         <p className="text-xs text-muted">
           {selectedJob
             ? `Focused on ${selectedJob.label}: ${selectedJob.title}`
-            : 'Answers come from your documents, with sources.'}
+            : 'Answers come from your documents. Open a citation to see its source.'}
         </p>
       </header>
 
       <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
         {chat.loading ? (
-          <Spinner label="Loading the conversation…" />
+          <Spinner label="Loading the conversation..." />
         ) : chat.loadError ? (
           <Notice tone="error">
             The conversation could not be loaded. Reload the page to try again.
@@ -131,7 +131,7 @@ export function ChatPanel({
             {!canAsk ? (
               <p className="text-sm text-muted">
                 {processing
-                  ? 'Your documents are being processed. You can ask questions in a few seconds.'
+                  ? 'Your documents are being processed. You can ask questions when processing finishes.'
                   : 'Add a resume or a job posting to start asking questions.'}
               </p>
             ) : (
@@ -195,7 +195,9 @@ export function ChatPanel({
             onKeyDown={onKeyDown}
             rows={Math.min(6, Math.max(1, draft.split('\n').length))}
             disabled={!canAsk}
-            placeholder={canAsk ? 'Ask about fit, gaps or interview prep…' : 'Add a document first'}
+            placeholder={
+              canAsk ? 'Ask about fit, gaps or interview prep...' : 'Add a document first'
+            }
             className="max-h-40 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm outline-none placeholder:text-muted disabled:cursor-not-allowed"
           />
           {chat.busy ? (
@@ -276,7 +278,7 @@ function AssistantMessage({
                   <button
                     type="button"
                     onClick={() => onOpenCitation(cited)}
-                    title={`${cited.label}: “${cited.quote}”`}
+                    title={`${cited.label}: "${cited.quote}"`}
                     aria-label={`Source ${cited.index}: ${cited.label}, ${cited.section.replace(/_/g, ' ')}. Open in the document.`}
                     className="mx-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-accent-soft px-1 align-text-top text-[11px] font-semibold text-accent hover:bg-accent hover:text-accent-ink"
                   >
@@ -366,6 +368,11 @@ function AssistantMessage({
             <Activity aria-hidden className="h-3.5 w-3.5" />
             <span className="text-xs">How was this answered?</span>
           </Button>
+          {m.feedbackError && (
+            <span role="alert" className="text-xs text-missing">
+              Your rating was not saved. Try again.
+            </span>
+          )}
         </div>
       )}
     </article>

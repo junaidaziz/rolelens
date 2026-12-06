@@ -77,7 +77,7 @@ export function Landing() {
           </Button>
           {existing && (
             <Button variant="ghost" onClick={() => router.push(`/w/${existing}`)}>
-              Continue where I left off →
+              Continue where I left off
             </Button>
           )}
         </div>

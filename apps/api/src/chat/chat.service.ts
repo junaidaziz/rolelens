@@ -32,7 +32,7 @@ import {
 } from './prompt-builder';
 
 export const OUT_OF_SCOPE_REPLY =
-  "That's outside what I can help with here. I work from your resume and the job postings you've added: how well you fit a role, which skills are missing, how your experience lines up, how postings compare, and how to prepare for interviews. Try asking “What skills am I missing for Job #1?”";
+  "That's outside what I can help with here. I work from your resume and the job postings you've added: how well you fit a role, which skills are missing, how your experience lines up, how postings compare, and how to prepare for interviews. Try asking 'What skills am I missing for Job #1?'";
 export const REFUSED_REPLY =
   "I can't help with that request. Try asking about your fit, skill gaps or interview preparation for one of your job postings.";
 
@@ -97,7 +97,7 @@ export class ChatService {
       throw new AppError(
         'NOT_READY',
         processing
-          ? 'Your documents are still being processed. This usually takes a few seconds.'
+          ? 'Your documents are still being processed. You can ask questions when processing finishes.'
           : 'Add a resume or a job posting first, then ask your question.',
       );
     }

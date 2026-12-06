@@ -13,7 +13,7 @@ test('phone layout: one region at a time, reachable through tabs', async ({ page
   await tabs.getByRole('tab', { name: 'chat' }).click();
   const chat = page.getByRole('region', { name: 'Chat' });
   await chat
-    .getByPlaceholder('Ask about fit, gaps or interview prep…')
+    .getByPlaceholder('Ask about fit, gaps or interview prep...')
     .fill('How does my experience align with Job #1?');
   await chat.getByRole('button', { name: 'Send' }).click();
   await expect(chat.getByRole('button', { name: 'How was this answered?' })).toBeVisible();

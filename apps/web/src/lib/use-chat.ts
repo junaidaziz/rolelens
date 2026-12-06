@@ -12,6 +12,8 @@ export interface ChatMessage extends Omit<MessageDto, 'status'> {
   stage?: 'analyzing' | 'retrieving' | 'generating';
   /** A failure the user can act on. */
   error?: { message: string; retryable: boolean };
+  /** The last rating could not be saved; the one shown is what the server holds. */
+  feedbackError?: boolean;
   /** False until the server has stored the message (no trace or feedback yet). */
   persisted: boolean;
 }
@@ -140,11 +142,17 @@ export function useChat(wid: string, cid: string) {
 
   const setFeedback = useCallback(
     async (id: string, value: 'up' | 'down' | null) => {
-      patch(id, (m) => ({ ...m, feedback: value })); // optimistic
+      // Optimistic. Remember what the server holds, so a failed save puts
+      // that back instead of showing "no rating" while one is still stored.
+      let saved: ChatMessage['feedback'] = null;
+      patch(id, (m) => {
+        saved = m.feedback;
+        return { ...m, feedback: value, feedbackError: false };
+      });
       try {
         await api.feedback(wid, id, value);
       } catch {
-        patch(id, (m) => ({ ...m, feedback: null }));
+        patch(id, (m) => ({ ...m, feedback: saved, feedbackError: true }));
       }
     },
     [wid],

@@ -268,7 +268,7 @@ export function Workspace({ wid }: { wid: string }) {
             ) : reportList.length === 0 ? (
               <div className="flex flex-col gap-3">
                 <p role="status" className="text-sm text-muted">
-                  Reading your documents and comparing them…
+                  Reading your documents and comparing them...
                 </p>
                 <Skeleton className="h-24" />
                 <Skeleton className="h-24" />

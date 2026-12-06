@@ -20,7 +20,7 @@ test('the main screens have no WCAG A/AA violations', async ({ page }) => {
   await page.getByRole('button', { name: 'Try with sample data' }).click();
   const rail = page.getByRole('navigation', { name: 'Your documents' });
   await expect(rail.getByRole('button', { name: 'View' })).toHaveCount(4);
-  await expect(page.getByText('Comparing with your resume…')).toHaveCount(0);
+  await expect(page.getByText('Comparing with your resume...')).toHaveCount(0);
   await scan(page, 'the fit overview');
 
   await page
@@ -31,7 +31,7 @@ test('the main screens have no WCAG A/AA violations', async ({ page }) => {
   await page.locator('button[aria-expanded]').first().click();
   const chat = page.getByRole('region', { name: 'Chat' });
   await chat
-    .getByPlaceholder('Ask about fit, gaps or interview prep…')
+    .getByPlaceholder('Ask about fit, gaps or interview prep...')
     .fill('What skills am I missing for Job #2?');
   await chat.getByRole('button', { name: 'Send' }).click();
   await expect(chat.getByRole('button', { name: 'How was this answered?' })).toBeVisible();

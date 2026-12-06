@@ -126,7 +126,7 @@ export function ScoreRing({ score, size = 64 }: { score: number | null; size?: n
           size >= 80 ? 'text-2xl' : 'text-base',
         )}
       >
-        {score ?? '–'}
+        {score ?? '-'}
       </span>
     </div>
   );

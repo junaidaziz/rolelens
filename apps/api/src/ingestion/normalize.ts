@@ -46,7 +46,8 @@ function dropRepeatedFurniture(lines: string[]): string[] {
     const key = line.trim();
     if (PAGE_NUMBER.test(key) && key !== '') return false;
     // Bullets legitimately repeat ("- Python"); only drop non-bullet lines.
-    if ((counts.get(key) ?? 0) >= 3 && !/^[-*•·▪◦‣–]/.test(key)) return false;
+    if ((counts.get(key) ?? 0) >= 3 && !/^[-*\u2022\u00b7\u25aa\u25e6\u2023\u2013]/.test(key))
+      return false;
     return true;
   });
 }

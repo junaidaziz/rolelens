@@ -12,7 +12,7 @@ test('sample data: ranked fit, evidence, a cited answer and its trace', async ({
   const rail = page.getByRole('navigation', { name: 'Your documents' });
   await expect(rail.getByRole('button', { name: 'View' })).toHaveCount(4);
   await expect(rail.getByRole('status')).toHaveCount(0);
-  await expect(page.getByText('Comparing with your resume…')).toHaveCount(0);
+  await expect(page.getByText('Comparing with your resume...')).toHaveCount(0);
 
   // Open the best-ranked posting and look at the evidence behind one verdict.
   const overview = page.getByRole('main');
@@ -27,7 +27,7 @@ test('sample data: ranked fit, evidence, a cited answer and its trace', async ({
   // Ask a suggested question; the answer streams in with numbered sources.
   const chat = page.getByRole('region', { name: 'Chat' });
   await chat
-    .getByPlaceholder('Ask about fit, gaps or interview prep…')
+    .getByPlaceholder('Ask about fit, gaps or interview prep...')
     .fill('What skills am I missing for Job #2?');
   await chat.getByRole('button', { name: 'Send' }).click();
   const sources = chat.getByRole('list', { name: 'Sources' });
@@ -89,7 +89,7 @@ test('own documents: paste a posting, see it processed, and stay on topic', asyn
   // Off-topic requests are redirected instead of answered.
   const chat = page.getByRole('region', { name: 'Chat' });
   await chat
-    .getByPlaceholder('Ask about fit, gaps or interview prep…')
+    .getByPlaceholder('Ask about fit, gaps or interview prep...')
     .fill('Write me a poem about the sea.');
   await chat.getByRole('button', { name: 'Send' }).click();
   await expect(chat.getByText(/outside what I can help with/)).toBeVisible();

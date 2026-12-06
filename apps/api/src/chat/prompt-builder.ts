@@ -87,7 +87,7 @@ function jobBlock(d: ContextDocument): string[] {
     out.push(d.detailed ? 'Requirement analysis:' : 'Requirements not fully met:');
     for (const r of shown) {
       out.push(
-        `- [${r.verdict}] (${r.importance.replace(/_/g, ' ')}) ${r.text}${d.detailed ? ` — ${r.rationale}` : ''}`,
+        `- [${r.verdict}] (${r.importance.replace(/_/g, ' ')}) ${r.text}${d.detailed ? `: ${r.rationale}` : ''}`,
       );
     }
     if (!shown.length) out.push('- (all requirements are met)');

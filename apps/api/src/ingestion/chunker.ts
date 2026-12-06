@@ -32,7 +32,7 @@ interface Span {
 }
 
 const DATE_RANGE =
-  /\b((jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+)?(19|20)\d{2}\s*(-|–|—|to)\s*(present|current|now|((jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+)?(19|20)\d{2})\b/i;
+  /\b((jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+)?(19|20)\d{2}\s*(-|\u2013|\u2014|to)\s*(present|current|now|((jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+)?(19|20)\d{2})\b/i;
 // Sections where each entry (a role, a project) should be its own chunk.
 const ENTRY_SECTIONS = new Set(['experience', 'projects']);
 

@@ -337,6 +337,40 @@ describe('ChatPanel', () => {
     expect(props.onOpenTrace).toHaveBeenCalledWith('m1');
   });
 
+  it('a rating that fails to save goes back to the saved one and says so', async () => {
+    let failFeedback = false;
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (String(url).endsWith('/feedback')) {
+        return failFeedback
+          ? json({ error: { code: 'INTERNAL', message: 'Something went wrong.' } }, 500)
+          : new Response(null, { status: 204 });
+      }
+      return init?.method === 'POST'
+        ? sse([{ type: 'delta', text: 'An answer.' }, done])
+        : json({ id: 'c1', messages: [] });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    renderWithClient(<ChatPanel {...props} />);
+    await askQuestion();
+    const up = await screen.findByRole('button', { name: 'Good answer' });
+    const down = screen.getByRole('button', { name: 'Bad answer' });
+
+    await userEvent.click(up);
+    await waitFor(() => expect(up).toHaveAttribute('aria-pressed', 'true'));
+
+    failFeedback = true;
+    await userEvent.click(down);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your rating was not saved');
+    // The server still holds the thumbs-up, so that is what is shown.
+    expect(up).toHaveAttribute('aria-pressed', 'true');
+    expect(down).toHaveAttribute('aria-pressed', 'false');
+
+    failFeedback = false;
+    await userEvent.click(down);
+    await waitFor(() => expect(down).toHaveAttribute('aria-pressed', 'true'));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('F-9 never renders HTML or scripts that appear in an answer', async () => {
     serve(() =>
       sse([

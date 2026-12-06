@@ -1,11 +1,11 @@
 import type { DocumentStatus, Verdict } from '@rolelens/shared';
 
 export const STATUS_LABEL: Record<DocumentStatus, string> = {
-  queued: 'Waiting…',
-  parsing: 'Reading the file…',
-  structuring: 'Identifying skills and requirements…',
-  chunking: 'Splitting into sections…',
-  embedding: 'Indexing…',
+  queued: 'Waiting...',
+  parsing: 'Reading the file...',
+  structuring: 'Identifying skills and requirements...',
+  chunking: 'Splitting into sections...',
+  embedding: 'Indexing...',
   ready: 'Ready',
   failed: 'Failed',
 };

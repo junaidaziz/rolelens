@@ -90,7 +90,7 @@ export function DocumentRail({
                           TONE_TEXT[scoreTone(score)],
                         )}
                       >
-                        {r.status === 'ready' ? (score ?? '–') : '…'}
+                        {r.status === 'ready' ? (score ?? '-') : '...'}
                       </span>
                     ) : null
                   }

@@ -187,8 +187,8 @@ export function AddDocumentDialog({ wid, kind, onClose }: Props) {
               rows={10}
               placeholder={
                 kind === 'job'
-                  ? 'Paste the full posting: title, company, responsibilities, requirements…'
-                  : 'Paste the text of your resume…'
+                  ? 'Paste the full posting: title, company, responsibilities, requirements...'
+                  : 'Paste the text of your resume...'
               }
               className="w-full resize-y rounded-lg border border-line bg-paper p-3 text-sm"
             />

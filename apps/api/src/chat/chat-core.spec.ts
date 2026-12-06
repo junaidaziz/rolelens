@@ -197,8 +197,8 @@ describe('prompt building', () => {
       ## Job #1: Senior Backend Engineer at Meridian
       Fit score: 82/100 (must-have coverage 90/100). The score is computed from the requirement verdicts below: must-haves weigh 3, nice-to-haves 1; met = 1, partial = 0.5, missing = 0.
       Requirement analysis:
-      - [met] (must have) Strong TypeScript — You list TypeScript.
-      - [missing] (nice to have) PCI DSS — Not shown."
+      - [met] (must have) Strong TypeScript: You list TypeScript.
+      - [missing] (nice to have) PCI DSS: Not shown."
     `);
   });
 
