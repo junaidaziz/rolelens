@@ -7,8 +7,8 @@ spec. Work one milestone at a time and do not widen scope beyond it.
 ## Layout
 
 - `apps/api`: NestJS API (ingestion, retrieval, chat, fit reports)
-- `apps/web`: Next.js UI. Read `apps/web/AGENTS.md` before touching it: the
-  installed Next.js is newer than most training data.
+- `apps/web`: Next.js UI. Check the docs in `node_modules/next/dist/docs/`
+  before touching it: the installed Next.js is newer than most training data.
 - `packages/shared`: types and error codes used by both. Rebuild it
   (`pnpm --filter @rolelens/shared build`) after changing it.
 
