@@ -65,7 +65,7 @@ pnpm dev              # api on :4000, web on :3100
 ```
 
 ```bash
-pnpm test             # 255 unit and integration tests, no API keys needed (uses the Docker Postgres)
+pnpm test             # 256 unit and integration tests, no API keys needed (uses the Docker Postgres)
 pnpm e2e              # 8 browser tests in demo mode (first time: pnpm --filter @rolelens/web exec playwright install chromium)
 pnpm verify           # local checks: format, lint, typecheck, tests, build, browser tests (CI adds a dependency audit and a Docker smoke test)
 pnpm lint && pnpm typecheck
@@ -263,7 +263,7 @@ Claude-specific choices: structured outputs for every helper call (no parsing of
 
 ### Tests
 
-`pnpm test` runs **255 tests** (222 API, 33 web) with no API keys, and `pnpm e2e` runs **8 browser tests** against the whole stack in demo mode. Integration tests use a real Postgres with pgvector, because vector and full-text SQL cannot be mocked meaningfully; model and embedding calls go through the fakes, which can also be told to fail.
+`pnpm test` runs **256 tests** (222 API, 34 web) with no API keys, and `pnpm e2e` runs **8 browser tests** against the whole stack in demo mode. Integration tests use a real Postgres with pgvector, because vector and full-text SQL cannot be mocked meaningfully; model and embedding calls go through the fakes, which can also be told to fail.
 
 | Layer | What it covers |
 |---|---|

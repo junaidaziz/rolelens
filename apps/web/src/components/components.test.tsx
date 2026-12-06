@@ -371,6 +371,36 @@ describe('ChatPanel', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('two quick ratings end on the second one when the first save fails late', async () => {
+    const replies: ((r: Response) => void)[] = [];
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (String(url).endsWith('/feedback')) {
+        return new Promise<Response>((resolve) => replies.push(resolve));
+      }
+      return init?.method === 'POST'
+        ? sse([{ type: 'delta', text: 'An answer.' }, done])
+        : json({ id: 'c1', messages: [] });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    renderWithClient(<ChatPanel {...props} />);
+    await askQuestion();
+    const up = await screen.findByRole('button', { name: 'Good answer' });
+    const down = screen.getByRole('button', { name: 'Bad answer' });
+
+    await userEvent.click(up);
+    await userEvent.click(down);
+    // The second save waits for the first, so they cannot arrive out of order.
+    expect(replies).toHaveLength(1);
+
+    replies[0]!(json({ error: { code: 'INTERNAL', message: 'Something went wrong.' } }, 500));
+    await waitFor(() => expect(replies).toHaveLength(2));
+    replies[1]!(new Response(null, { status: 204 }));
+
+    await waitFor(() => expect(down).toHaveAttribute('aria-pressed', 'true'));
+    expect(up).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('F-9 never renders HTML or scripts that appear in an answer', async () => {
     serve(() =>
       sse([

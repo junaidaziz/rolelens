@@ -18,6 +18,13 @@ export interface ChatMessage extends Omit<MessageDto, 'status'> {
   persisted: boolean;
 }
 
+/** Rating saves for one message: what the server holds and the saves in progress. */
+interface Rating {
+  saved: ChatMessage['feedback'];
+  calls: number;
+  queue: Promise<void>;
+}
+
 const fromServer = (m: MessageDto): ChatMessage => ({ ...m, persisted: true });
 let localId = 0;
 const tempId = () => `local-${++localId}`;
@@ -35,6 +42,12 @@ export function useChat(wid: string, cid: string) {
   const [busy, setBusy] = useState(false);
   const loaded = useRef(false);
   const abort = useRef<AbortController | null>(null);
+  const current = useRef<ChatMessage[]>([]);
+  const ratings = useRef(new Map<string, Rating>());
+
+  useEffect(() => {
+    current.current = messages;
+  }, [messages]);
 
   useEffect(() => {
     if (history.data && !loaded.current) {
@@ -142,18 +155,28 @@ export function useChat(wid: string, cid: string) {
 
   const setFeedback = useCallback(
     async (id: string, value: 'up' | 'down' | null) => {
-      // Optimistic. Remember what the server holds, so a failed save puts
-      // that back instead of showing "no rating" while one is still stored.
-      let saved: ChatMessage['feedback'] = null;
-      patch(id, (m) => {
-        saved = m.feedback;
-        return { ...m, feedback: value, feedbackError: false };
-      });
-      try {
-        await api.feedback(wid, id, value);
-      } catch {
-        patch(id, (m) => ({ ...m, feedback: saved, feedbackError: true }));
+      // Saves for one message run one at a time, in click order, so the
+      // server ends on the last click and "saved" is always what it holds.
+      let rating = ratings.current.get(id);
+      if (!rating) {
+        const shown = current.current.find((m) => m.id === id)?.feedback ?? null;
+        rating = { saved: shown, calls: 0, queue: Promise.resolve() };
+        ratings.current.set(id, rating);
       }
+      const state = rating;
+      const call = ++state.calls;
+      patch(id, (m) => ({ ...m, feedback: value, feedbackError: false }));
+      state.queue = state.queue.then(async () => {
+        try {
+          await api.feedback(wid, id, value);
+          state.saved = value;
+        } catch {
+          // A newer click is still on its way and will settle what is shown.
+          if (call !== state.calls) return;
+          patch(id, (m) => ({ ...m, feedback: state.saved, feedbackError: true }));
+        }
+      });
+      await state.queue;
     },
     [wid],
   );
