@@ -275,6 +275,8 @@ These are the decisions I would defend first, with what each one cost.
 | Browser (Playwright) | The sample-data journey end to end (fit overview, evidence, a cited answer, the source highlight, the trace, reload), adding a posting by paste, a disguised file being refused and a valid one then accepted, removing a posting (its card goes, the other labels keep their numbers, a new posting gets a new number), an unknown workspace link, the phone layout, and an axe scan of every main screen for WCAG 2.1 A/AA violations (it found two when first run: a scrollable drawer that could not be reached by keyboard, and faded low-contrast text; both fixed) |
 | Web | Upload validation, document states, fit matrix, streamed rendering, citation click-through, XSS payloads in answers, keyboard behaviour, empty and error states |
 
+**Coverage of the API** (`pnpm --filter @rolelens/api test:coverage`): 93% of lines, 92% of statements, 81% of branches, 92% of functions. The number hides one deliberate hole: the real Anthropic adapter is at 27%, because tests never call a paid API. That adapter is exercised by the evaluation and by manual runs instead. The web app's coverage is not measured.
+
 What was run, on which versions, and what is not verified is recorded in [`docs/verification.md`](docs/verification.md).
 
 ### Evaluation
