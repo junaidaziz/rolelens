@@ -167,13 +167,13 @@ packages/shared   Zod schemas, wire types and error codes used by both
 
 ### 4.1 Why RAG at all, when these documents would fit in the context window?
 
-A resume and a few job postings fit in one prompt. For a small demo, I could send all of them with every question. I chose retrieval for three reasons.
+The sample resume and postings fit in one prompt. I chose retrieval for three reasons.
 
-- **Fit questions need a comparison.** "What am I missing for Job #1?" cannot be answered by searching for similar text in the resume. I extract the job requirements, compare them with the resume, and keep a verdict and evidence for each one. Retrieval finds the passages that support the answer.
+- **Fit questions need a comparison.** "What am I missing for Job #1?" starts with the requirements in the posting. A search of the resume alone can miss a requirement entirely. I extract the job requirements, compare them with the resume, and keep a verdict and evidence for each one. Retrieval finds the passages that support the answer.
 - **Citations need precise source text.** Chunks keep the source text and its position, so a citation can open the right passage in the document.
 - **More postings mean more context.** Sending every document with every question costs more and makes it easier to mix up jobs. When a question is about Job #2, I retrieve passages for that posting.
 
-The app combines a structured comparison with retrieval. Retrieval uses both vector search and keyword search.
+I use both vector and keyword search to find those passages.
 
 ### 4.2 Choices considered
 
@@ -243,7 +243,7 @@ Claude-specific choices: structured outputs for every helper call (no parsing of
 
 ## 5. Key technical decisions
 
-**The model classifies requirements; code calculates the score.** The model returns a verdict and evidence for each requirement. Code checks the evidence and calculates the score: must-haves count three times as much as nice-to-haves; met is 1, partial is 0.5, and missing is 0. A met or partial verdict must name a passage that was actually sent for that requirement; if it does not, code downgrades it to missing. That check proves the passage exists, not that it supports the verdict: deciding whether the passage is real evidence is still the model's judgement, so the score depends on the quality of the extracted requirements and of those verdicts.
+**How the fit score works.** I wanted to be able to explain why a score changed. The model marks each requirement as met, partial or missing. For met or partial, it must cite a passage supplied for that requirement. If none of its citations qualify, the code marks the requirement as missing. The model still has to judge whether the passage supports its answer. The code then calculates a weighted average. Met earns one point, partial earns half and missing earns zero. A must-have carries three times the weight of a nice-to-have.
 
 **Provider SDKs stay behind interfaces.** Only the LLM and embedding modules use vendor SDKs. The fake providers let tests and demo mode run without paid API calls. Their answers are simple, so I use the real providers for quality evaluation.
 
@@ -251,7 +251,7 @@ Claude-specific choices: structured outputs for every helper call (no parsing of
 
 **Citations use exact source spans.** Each chunk keeps character offsets into the original text. Tests check that a citation quote matches the text at those offsets. The UI uses them to open and highlight the source passage.
 
-**Optional steps have fallbacks.** If query analysis fails, the app uses rules. If reranking fails, it keeps the fused search order. If retrieval fails, it can answer from the structured profiles, but the answer may not have citations. The trace records that degraded path. A failed conversation summary drops older turns.
+**Optional steps have fallbacks.** If query analysis fails, the app uses rules. If reranking fails, it keeps the order from the combined vector and keyword search. If retrieval fails, it can answer from the structured profiles, but the answer may not have citations. The trace shows when that happens. If summarising the conversation fails, the app leaves older turns out of the prompt.
 
 **File and database changes need recovery paths.** A file and its database row cannot share one transaction. The current code saves the document and job together, removes files in a retryable order, and sweeps files with no matching document. Failure-injection tests cover these paths.
 
@@ -458,19 +458,19 @@ The same shape maps to GCP (Cloud Run, Cloud SQL, GCS, Pub/Sub) or Azure (Contai
 
 ## 10. How I used AI tools
 
-Claude Code wrote most of the code in this repository. I set the scope, documented the design and coding rules, reviewed the changes, and ran the tests and evaluations. The examples below are problems the tests and evaluations found and how I responded to them.
+Claude Code wrote most of the code in this repository. I set the scope, documented the design and coding rules, reviewed the changes, and ran the tests and evaluations. I used the test failures and evaluation transcripts to decide what needed another pass.
 
 **What made it repeatable**
 
 - **The plan came first.** [`PLAN.md`](PLAN.md) existed before any code: scope and what was cut, the data model, the API contract, the error catalogue, the edge cases and a numbered list of test cases. The work then followed it one milestone at a time.
 - **The rules live in the repository.** [`CLAUDE.md`](CLAUDE.md) holds the conventions the assistant must follow here: pure logic separated from I/O, providers behind interfaces, tests that never call a paid API, validation at every boundary, scores computed in code, no document text in logs, and asking before adding a dependency.
-- **The feedback loop uses fake providers.** Tests do not need paid API calls. Integration tests use Postgres, and the real-provider evaluation runs separately.
+- **Tests use fake providers.** I can run the suite without paying for model calls. Integration tests use Postgres, and the real-provider evaluation runs separately.
 - **I checked provider details against the installed SDK.** For API behaviour that could change, I checked the installed types and made a live call before relying on it.
 
 **Where it was wrong, and what caught it**
 
-- **The first evaluation scored 3 out of 10, and the evaluation was the bug.** The judge was shown less context than the assistant had, so correct answers were marked unsupported. Reading the transcripts showed it, not the score.
-- **A real wrong answer.** Asked which databases appeared in the sample resume, the assistant said Redis was "only a keyword," even though a role describes using it. The resume had received only two of its eight available passages. I changed the passage allocation. The evaluation section explains the later results and the rate-limit failures.
+- **The first evaluation scored 3 out of 10.** The transcripts showed that the judge had seen less context than the assistant. It marked some correct answers as unsupported.
+- **The assistant missed Redis experience.** Asked which databases appeared in the sample resume, the assistant said Redis was "only a keyword," even though a role describes using it. The resume had received only two of its eight available passages. I changed the passage allocation. The evaluation section explains the later results and the rate-limit failures.
 - **Jobs that were queued but never ran.** A timestamp set by the application was compared with the database's clock, and a small difference between host and container hid new jobs. An intermittently failing integration test exposed it.
 - **Keyword search could not find "Node.js".** Postgres indexed it as one host-like token. A retrieval test caught it.
 - **CI failed on the example environment file.** It contained a value the validation rejected, which only showed up in the Docker job on a clean machine.
@@ -517,13 +517,11 @@ Claude Code wrote most of the code in this repository. I set the scope, document
 
 ## 12. What I would do differently with more time
 
-With more time, I would work on these areas:
-
 1. **Build a larger evaluation set.** The current set has 18 questions over synthetic documents. I would add longer resumes, more difficult job descriptions, and more prompt-injection cases. Then I would compare Opus with Sonnet, test whether reranking improves answers enough to justify its latency, and tune the similarity floor using those results.
 2. **Add login and access controls.** Idle workspaces are deleted after 30 days, but until then the workspace link is the only access check.
-3. **Improve PDF handling.** Two-column resumes can be extracted in the wrong order. I would test a vision-based fallback for documents where text extraction is poor.
+3. **Improve PDF handling.** Two-column resumes can be extracted in the wrong order. I would try reading the page image when the extracted text comes out scrambled.
 4. **Move parsing to a separate worker.** Parsing runs in the API process today. A worker with memory and time limits would reduce the risk from large or malformed files.
 5. **Share rate limits across API instances.** The current limits are held in each process, so they do not combine when the API runs on multiple instances.
 6. **Add the features I left out:** a side-by-side job comparison, honest resume wording suggestions based on existing experience, and job posting import from a URL.
 
-I would also start the evaluation earlier. It found a retrieval problem that I had not caught during implementation.
+If I started again, I would run the Redis question as soon as retrieval worked. It gave me a concrete way to see when the job postings were crowding the resume out of the prompt.
