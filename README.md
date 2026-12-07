@@ -13,7 +13,7 @@ Built for the AI FDE assignment, Option 4 (Career Intelligence Assistant).
 | ![Trace drawer](docs/screenshots/04-trace.png) | ![Mobile](docs/screenshots/06-mobile.png) |
 | "How was this answered?": retrieval, timings, tokens, cost | Phone layout |
 
-**Video:** [80-second walkthrough](docs/demo.mp4) (no narration), recorded against the real model: fit overview, a requirement and its evidence, a cited answer, the highlighted source, the trace, a question the documents cannot answer, and an off-topic request.
+**Video:** [narrated walkthrough](https://drive.google.com/file/d/1skn8mWScw9yFMawJ4pL4qDwuAgapZS9D/view?usp=sharing) recorded against the real model: fit overview, a requirement and its evidence, a cited answer, the highlighted source, the trace, a question the documents cannot answer, and an off-topic request. A shorter [80-second version without narration](docs/demo.mp4) is in the repository.
 
 ## Contents
 
